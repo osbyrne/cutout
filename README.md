@@ -2,7 +2,7 @@
 
 Paste or upload a picture, remove its background on your device, and copy or download a transparent PNG.
 
-Cutout uses Solid 2, Effect 4, HeroUI CSS, and Cloudflare Workers Static Assets. GitHub Actions checks each change and deploys pushes to `trunk`.
+Cutout uses Solid 2, Effect 4, HeroUI CSS, and Cloudflare Workers Static Assets. GitHub Actions checks each change. Cloudflare's Git integration deploys pushes to `trunk`.
 
 ## Run locally
 
@@ -32,12 +32,16 @@ Use `TEST_BASE_URL=https://your-worker.workers.dev bun run test` to check a depl
 
 The repository is [osbyrne/cutout](https://github.com/osbyrne/cutout). Its deployment branch is `trunk`.
 
-1. Create a [Cloudflare API token](https://dash.cloudflare.com/profile/api-tokens) with **Account → Workers Scripts → Edit**, scoped to the account in `wrangler.jsonc`.
-2. Add the token as the GitHub Actions secret `CLOUDFLARE_API_TOKEN` in [repository secrets](https://github.com/osbyrne/cutout/settings/secrets/actions).
-3. Push to `trunk`, or run **Check and deploy** from [GitHub Actions](https://github.com/osbyrne/cutout/actions).
-4. Confirm that the **Deploy production** step succeeds and open the URL printed by Wrangler.
+The Worker is connected to GitHub through the Cloudflare dashboard. In **Workers & Pages → cutout → Settings → Builds**, use these settings:
 
-The workflow installs locked dependencies, prepares the model, checks TypeScript, builds the app, and runs browser tests before deployment. Pull requests run the checks without deploying. Deployment jobs are serialized. No API token enters the client build.
+- Repository: `osbyrne/cutout`
+- Production branch: `trunk`
+- Build command: `bun run build`
+- Deploy command: `bunx wrangler deploy`
+
+Push to `trunk`, then confirm that the build and deployment succeed in Cloudflare. Cloudflare manages its deployment credentials. No `CLOUDFLARE_API_TOKEN` secret is needed in GitHub Actions.
+
+The GitHub **Check** workflow installs locked dependencies, checks formatting and TypeScript, builds the app, and runs browser tests. It runs independently of Cloudflare's deployment. Pull requests run the same checks without a production deployment.
 
 To deploy from this machine with an existing Wrangler login, run:
 

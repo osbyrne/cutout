@@ -27,7 +27,7 @@ The service worker caches application files and the model. It does not cache use
 | Effect         | `effect` at `4.1.2` for processing, typed failures, cancellation, and boundary schemas.                                |
 | HeroUI         | `@heroui/styles` at `3.2.7`. Its standalone CSS styles native Solid elements, with Tailwind 4 and custom theme tokens. |
 | Removal        | `@imgly/background-removal` at `1.7.0`, ISNet FP16, and its required ONNX Runtime `1.21.0`.                            |
-| Hosting        | Wrangler `4.152.0`, Cloudflare Workers Static Assets, and GitHub Actions.                                              |
+| Hosting        | Wrangler `4.152.0`, Cloudflare Workers Static Assets, and Cloudflare's Git integration.                                |
 | Installation   | `vite-plugin-pwa` at `2.0.0` and Workbox.                                                                              |
 
 The lockfile pins the full dependency tree. Solid 2 DOM rendering comes from `@solidjs/web`, and lifecycle setup uses Solid 2's `onSettled` API.
@@ -54,4 +54,4 @@ The production worker serves `dist/`. Its `_headers` file enables cross-origin i
 
 The build includes the application, icons, sample, worker bundle, model chunks, and an install manifest. Model downloads are runtime-cached rather than downloaded during installation. The service worker claims the first client so the first successful removal can populate the model cache. An app update waits for the user to choose **Update app**.
 
-There are no server secrets or runtime bindings. Only the GitHub deployment step receives `CLOUDFLARE_API_TOKEN`. Wrangler's local OAuth credentials are not copied into the repository or CI.
+There are no server secrets or runtime bindings. Cloudflare's Git integration owns production deployment and its credentials. GitHub Actions runs validation and needs no Cloudflare token. Cloudflare deployment runs independently of the GitHub checks. Wrangler's local OAuth credentials are not copied into the repository or CI.
