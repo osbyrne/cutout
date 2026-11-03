@@ -1,5 +1,5 @@
 import { createMemo, createSignal, For, onSettled, Show } from "solid-js";
-import { Effect } from "effect";
+import { Effect, Schema } from "effect";
 import { registerSW } from "virtual:pwa-register";
 import { Icon } from "./Icon";
 import {
@@ -9,11 +9,13 @@ import {
   type ImageSource,
   type Workspace,
 } from "./image";
-
-type InstallPrompt = Event & { prompt: () => Promise<unknown> };
-function isInstallPrompt(event: Event): event is InstallPrompt {
-  return "prompt" in event && typeof event.prompt === "function";
-}
+import { ModelId, models, type Manifest } from "./model-catalog";
+import {
+  downloadModel,
+  downloadedModels,
+  readManifest,
+  removeModel,
+} from "./models";
 
 const backgrounds = [
   { name: "Transparency", value: "transparent", color: "" },
@@ -21,6 +23,20 @@ const backgrounds = [
   { name: "Dark", value: "dark", color: "#263e36" },
   { name: "Lavender", value: "lavender", color: "#ded8f2" },
 ] satisfies { name: string; value: string; color: string }[];
+
+function preferredModel(): ModelId {
+  try {
+    const stored = localStorage.getItem("cutout-model");
+    if (Schema.is(ModelId)(stored)) return stored;
+  } catch {}
+  return "isnet_fp16";
+}
+
+type ModelAction =
+  | { kind: "checking" }
+  | { kind: "idle" }
+  | { kind: "downloading"; progress: number }
+  | { kind: "removing" };
 
 export function App() {
   const [workspace, setWorkspace] = createSignal<Workspace>({ kind: "empty" });
@@ -37,13 +53,19 @@ export function App() {
   >("idle");
   const [pastePending, setPastePending] = createSignal(false);
   const [samplePending, setSamplePending] = createSignal(false);
-  const [installed, setInstalled] = createSignal(false);
   const [updateReady, setUpdateReady] = createSignal(false);
   const [offline, setOffline] = createSignal(!navigator.onLine);
+  const [selectedModel, setSelectedModel] =
+    createSignal<ModelId>(preferredModel());
+  const [catalog, setCatalog] = createSignal<Manifest | null>(null);
+  const [savedModels, setSavedModels] = createSignal<ModelId[] | null>(null);
+  const [modelAction, setModelAction] = createSignal<ModelAction>({
+    kind: "checking",
+  });
+  const [modelError, setModelError] = createSignal<string | null>(null);
+  let modelDownload: AbortController | null = null;
   let input: HTMLInputElement | undefined;
-  let installDialog: HTMLDialogElement | undefined;
   let outputPanel: HTMLDivElement | undefined;
-  let installPrompt: InstallPrompt | null = null;
   let active: AbortController | null = null;
   let generation = 0;
   let dragDepth = 0;
@@ -55,6 +77,20 @@ export function App() {
 
   const busy = createMemo(
     () => workspace().kind === "reading" || workspace().kind === "processing",
+  );
+  const modelBusy = createMemo(() => modelAction().kind !== "idle");
+  const selectedDownloaded = createMemo(
+    () => savedModels()?.includes(selectedModel()) ?? false,
+  );
+  const modelProgress = createMemo(() => {
+    const action = modelAction();
+    return action.kind === "downloading" ? action.progress : null;
+  });
+  const downloadedNames = createMemo(() =>
+    models
+      .filter((model) => savedModels()?.includes(model.id))
+      .map((model) => model.name)
+      .join(", "),
   );
   const result = createMemo(() => {
     const state = workspace();
@@ -93,6 +129,57 @@ export function App() {
     ownedUrls.clear();
   }
 
+  function selectModel(id: ModelId) {
+    setSelectedModel(id);
+    setModelError(null);
+    try {
+      localStorage.setItem("cutout-model", id);
+    } catch {}
+  }
+
+  async function refreshModels() {
+    try {
+      const manifest = await readManifest();
+      setCatalog(manifest);
+      setSavedModels(await downloadedModels(manifest));
+    } catch {
+      setSavedModels(null);
+      setModelError("Downloads couldn’t be checked. Reconnect and try again.");
+    }
+  }
+
+  async function manageModel() {
+    if (busy() || modelBusy()) return;
+    const id = selectedModel();
+    const removing = selectedDownloaded();
+    const controller = new AbortController();
+    modelDownload = controller;
+    setModelError(null);
+    setModelAction(
+      removing ? { kind: "removing" } : { kind: "downloading", progress: 0 },
+    );
+    try {
+      const manifest = await readManifest();
+      setCatalog(manifest);
+      if (removing) await removeModel(manifest, id);
+      else
+        await downloadModel(manifest, id, controller.signal, (progress) =>
+          setModelAction({ kind: "downloading", progress }),
+        );
+    } catch (error) {
+      if (!controller.signal.aborted)
+        setModelError(
+          error instanceof Error
+            ? error.message
+            : "The model couldn’t be updated. Please try again.",
+        );
+    } finally {
+      await refreshModels();
+      modelDownload = null;
+      setModelAction({ kind: "idle" });
+    }
+  }
+
   function reset() {
     generation++;
     active?.abort();
@@ -106,13 +193,17 @@ export function App() {
   }
 
   function start(file: File) {
+    if (modelBusy() && modelAction().kind !== "checking") {
+      inform("Wait for the model update to finish, then try your image again.");
+      return;
+    }
     reset();
     setNotice(null);
     const job = generation;
     const controller = new AbortController();
     active = controller;
     let jobSource: ImageSource | null = null;
-    const downloads = new Map<string, number>();
+    const model = selectedModel();
     setWorkspace({ kind: "reading" });
     if (matchMedia("(max-width: 720px)").matches) {
       outputPanel?.scrollIntoView({
@@ -164,19 +255,35 @@ export function App() {
             "Offline setup couldn’t finish. Reload the app while online and try again.",
         });
       }
-      const image = yield* removeImage(imageSource, (message) => {
+      yield* Effect.tryPromise({
+        try: async (signal) => {
+          const manifest = await readManifest();
+          setCatalog(manifest);
+          await downloadModel(manifest, model, signal, (percent) => {
+            if (job !== generation) return;
+            setWorkspace({
+              kind: "processing",
+              source: imageSource,
+              detail: `Loading the model · ${percent}%`,
+              progress: percent,
+            });
+          });
+          if (job === generation)
+            setSavedModels(await downloadedModels(manifest));
+        },
+        catch: (error) =>
+          error instanceof Error
+            ? error.message
+            : "The model couldn’t be downloaded. Check your connection and try again.",
+      });
+      const image = yield* removeImage(imageSource, model, (message) => {
         if (job !== generation) return;
         if (message.key.startsWith("fetch:")) {
-          downloads.set(message.key, message.current);
-          const bytes = [...downloads.values()].reduce(
-            (sum, value) => sum + value,
-            0,
-          );
           setWorkspace({
             kind: "processing",
             source: imageSource,
-            detail: `Loading the model · ${Math.min(100, Math.round((bytes / 99998062) * 100))}%`,
-            progress: Math.min(100, (bytes / 99998062) * 100),
+            detail: "Loading the model…",
+            progress: null,
           });
         } else {
           const detail = message.key.includes("encode")
@@ -221,6 +328,7 @@ export function App() {
       })
       .finally(() => {
         if (active === controller) active = null;
+        void refreshModels();
       });
   }
 
@@ -321,18 +429,8 @@ export function App() {
     }
   }
 
-  async function install() {
-    if (installPrompt) {
-      try {
-        await installPrompt.prompt();
-        installPrompt = null;
-      } catch {
-        installDialog?.showModal();
-      }
-    } else installDialog?.showModal();
-  }
-
   onSettled(() => {
+    void refreshModels().finally(() => setModelAction({ kind: "idle" }));
     const paste = (event: ClipboardEvent) => {
       const files = event.clipboardData?.files;
       if (files?.length) {
@@ -360,17 +458,7 @@ export function App() {
       setDragging(false);
       if (event.dataTransfer?.files.length) accept(event.dataTransfer.files);
     };
-    const beforeInstall = (event: Event) => {
-      if (isInstallPrompt(event)) {
-        event.preventDefault();
-        installPrompt = event;
-      }
-    };
-    const appInstalled = () => setInstalled(true);
     const online = () => setOffline(!navigator.onLine);
-    const appMode = window.matchMedia("(display-mode: standalone)");
-    setInstalled(appMode.matches);
-    const modeChange = () => setInstalled(appMode.matches);
     const blur = () => {
       dragDepth = 0;
       setDragging(false);
@@ -381,11 +469,8 @@ export function App() {
     window.addEventListener("dragover", dragOver);
     window.addEventListener("drop", drop);
     window.addEventListener("blur", blur);
-    window.addEventListener("beforeinstallprompt", beforeInstall);
-    window.addEventListener("appinstalled", appInstalled);
     window.addEventListener("online", online);
     window.addEventListener("offline", online);
-    appMode.addEventListener("change", modeChange);
     updateServiceWorker = registerSW({
       onNeedRefresh: () => setUpdateReady(true),
       onRegisterError: () =>
@@ -394,6 +479,7 @@ export function App() {
         ),
     });
     return () => {
+      modelDownload?.abort();
       reset();
       clearTimeout(noticeTimer);
       clearTimeout(copiedTimer);
@@ -403,11 +489,8 @@ export function App() {
       window.removeEventListener("dragover", dragOver);
       window.removeEventListener("drop", drop);
       window.removeEventListener("blur", blur);
-      window.removeEventListener("beforeinstallprompt", beforeInstall);
-      window.removeEventListener("appinstalled", appInstalled);
       window.removeEventListener("online", online);
       window.removeEventListener("offline", online);
-      appMode.removeEventListener("change", modeChange);
     };
   });
 
@@ -416,26 +499,6 @@ export function App() {
       <a class="skip-link" href="#workspace">
         Skip to background remover
       </a>
-      <header class="site-header">
-        <a class="brand" href="/" aria-label="Cutout home">
-          <span class="brand-mark">
-            <Icon name="scissors" />
-          </span>
-          Cutout<span class="brand-dot">.</span>
-        </a>
-        <nav aria-label="Main navigation">
-          <Show when={!installed()}>
-            <button
-              class="button button--secondary install-button"
-              onClick={() => void install()}
-            >
-              <Icon name="download" />
-              Install app
-            </button>
-          </Show>
-        </nav>
-      </header>
-
       <main>
         <h1 class="sr-only">Background remover</h1>
 
@@ -447,18 +510,9 @@ export function App() {
         >
           <div class="input-panel">
             <div class="drop-area">
-              <div class="upload-illustration" aria-hidden="true">
-                <span class="illustration-back" />
-                <span class="illustration-front">
-                  <Icon name="image" />
-                  <span class="mini-sparkle">✦</span>
-                </span>
-                <span class="illustration-plus">+</span>
-              </div>
-              <p>Drop an image here</p>
               <button
                 class="button button--primary paste-button"
-                disabled={pastePending()}
+                disabled={pastePending() || modelBusy()}
                 onClick={() => void pasteImage()}
               >
                 <Icon name="paste" />
@@ -472,6 +526,7 @@ export function App() {
               </div>
               <button
                 class="button button--secondary upload-button"
+                disabled={modelBusy()}
                 onClick={() => input?.click()}
               >
                 <Icon name="upload" />
@@ -673,7 +728,7 @@ export function App() {
                   <button
                     class="text-button"
                     onClick={() => void trySample()}
-                    disabled={samplePending()}
+                    disabled={samplePending() || modelBusy()}
                   >
                     {samplePending() ? "Loading…" : "Try sample"}
                     <Icon name="arrow" />
@@ -754,18 +809,90 @@ export function App() {
             </Show>
           </div>
         </section>
-      </main>
 
-      <footer>
-        <a
-          href="https://github.com/osbyrne/cutout"
-          target="_blank"
-          rel="noreferrer"
+        <section
+          class="model-menu"
+          aria-labelledby="model-heading"
+          aria-busy={modelBusy() ? "true" : "false"}
         >
-          <Icon name="github" />
-          Open source
-        </a>
-      </footer>
+          <div class="model-summary">
+            <h2 id="model-heading">Model</h2>
+            <p role="status">
+              {modelAction().kind === "checking"
+                ? "Checking downloads…"
+                : savedModels() === null
+                  ? "Downloads unavailable"
+                  : downloadedNames()
+                    ? `Downloaded on this device: ${downloadedNames()}`
+                    : "No model downloaded"}
+            </p>
+          </div>
+          <div class="model-controls">
+            <label class="sr-only" for="model-select">
+              Background removal model
+            </label>
+            <select
+              id="model-select"
+              value={selectedModel()}
+              disabled={busy() || modelBusy()}
+              onChange={(event) => {
+                const id = event.currentTarget.value;
+                if (Schema.is(ModelId)(id)) selectModel(id);
+              }}
+            >
+              <For each={models}>
+                {(model) => {
+                  const size = () => catalog()?.[`/models/${model.id}`]?.size;
+                  return (
+                    <option value={model.id}>
+                      {model.name} · {model.description}
+                      {size()
+                        ? ` · ${Math.round((size() ?? 0) / 1_000_000)} MB`
+                        : ""}
+                      {savedModels()?.includes(model.id) ? " · Downloaded" : ""}
+                    </option>
+                  );
+                }}
+              </For>
+            </select>
+            <button
+              class="button button--secondary"
+              disabled={busy() || modelBusy()}
+              onClick={() => void manageModel()}
+            >
+              {modelAction().kind === "removing"
+                ? "Removing…"
+                : modelProgress() !== null
+                  ? `Downloading · ${modelProgress()}%`
+                  : selectedDownloaded()
+                    ? "Remove model"
+                    : downloadedNames()
+                      ? "Download and replace"
+                      : "Download model"}
+            </button>
+          </div>
+          <Show when={modelProgress() !== null}>
+            <div class="model-download-progress">
+              <progress
+                value={modelProgress() ?? 0}
+                max="100"
+                aria-label="Model download"
+              />
+              <button
+                class="text-button"
+                onClick={() => modelDownload?.abort()}
+              >
+                Cancel download
+              </button>
+            </div>
+          </Show>
+          <Show when={modelError()}>
+            <p class="model-error" role="alert">
+              {modelError()}
+            </p>
+          </Show>
+        </section>
+      </main>
 
       <Show when={notice()}>
         {(item) => (
@@ -796,7 +923,7 @@ export function App() {
           <span>An update is available. Save your result before updating.</span>
           <button
             class="button button--primary"
-            disabled={busy()}
+            disabled={busy() || modelBusy()}
             onClick={() => void updateServiceWorker?.(true)}
           >
             Update app
@@ -823,60 +950,6 @@ export function App() {
             ? "Removing background. Please wait."
             : ""}
       </div>
-
-      <dialog
-        ref={(element) => {
-          installDialog = element;
-        }}
-        class="install-dialog"
-        aria-labelledby="install-heading"
-        onClick={(event) => {
-          if (event.target === event.currentTarget) event.currentTarget.close();
-        }}
-      >
-        <div class="dialog-inner">
-          <button
-            class="icon-button dialog-close"
-            aria-label="Close installation instructions"
-            onClick={() => installDialog?.close()}
-          >
-            <Icon name="close" />
-          </button>
-          <span class="brand-mark">
-            <Icon name="scissors" />
-          </span>
-          <h2 id="install-heading">Install Cutout</h2>
-          <ul>
-            <li>
-              <strong>iPhone or iPad</strong>
-              <span>
-                In Safari, open Share, then choose Add to Home Screen.
-              </span>
-            </li>
-            <li>
-              <strong>Mac with Safari</strong>
-              <span>Choose File → Add to Dock.</span>
-            </li>
-            <li>
-              <strong>Chrome or Edge</strong>
-              <span>
-                Use the install icon in the address bar, or open the browser
-                menu and choose Install app.
-              </span>
-            </li>
-          </ul>
-          <p class="dialog-footnote">
-            Run one background removal while online to cache the model for
-            offline use. Your browser may clear cached data if storage runs low.
-          </p>
-          <button
-            class="button button--primary"
-            onClick={() => installDialog?.close()}
-          >
-            Got it
-          </button>
-        </div>
-      </dialog>
     </>
   );
 }

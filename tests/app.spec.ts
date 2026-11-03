@@ -229,7 +229,7 @@ test("handles file upload, pasted files, drop, cancellation, invalid files, and 
   }
 });
 
-test("is usable on a small screen and provides PWA assets and install instructions", async ({
+test("is usable on a small screen and provides PWA assets", async ({
   page,
   request,
 }, info) => {
@@ -246,18 +246,17 @@ test("is usable on a small screen and provides PWA assets and install instructio
     path: info.outputPath("mobile.png"),
     fullPage: true,
   });
-  await page.getByRole("button", { name: "Install app", exact: true }).click();
-  await expect(page.getByRole("dialog")).toBeVisible();
-  await expect(page.getByRole("dialog")).toContainText("Add to Home Screen");
-  await page.keyboard.press("Escape");
-  await expect(page.getByRole("dialog")).not.toBeVisible();
+  await expect(
+    page.getByRole("button", { name: "Install app", exact: true }),
+  ).toHaveCount(0);
+  await expect(page.getByRole("dialog")).toHaveCount(0);
   const manifestResponse = await request.get("/manifest.webmanifest");
   expect(manifestResponse.ok()).toBe(true);
   const manifest: unknown = await manifestResponse.json();
   expect(manifest).toMatchObject({
     display: "standalone",
     start_url: "/",
-    name: "Cutout — Background remover",
+    name: "Cutout",
   });
   for (const path of [
     "/icons/icon-192.png",

@@ -1,27 +1,12 @@
 import { mkdir, rename } from "node:fs/promises";
 import { resolve } from "node:path";
 import { Schema } from "effect";
+import { Manifest, models, runtimeKeys } from "../src/model-catalog";
 
 const version = "1.7.0";
 const origin = `https://staticimgly.com/@imgly/background-removal-data/${version}/dist/`;
 const directory = resolve(import.meta.dir, `../public/models/${version}`);
-const Resource = Schema.Struct({
-  size: Schema.Number,
-  mime: Schema.String,
-  chunks: Schema.Array(
-    Schema.Struct({
-      name: Schema.String,
-      hash: Schema.String,
-      offsets: Schema.Tuple([Schema.Number, Schema.Number]),
-    }),
-  ),
-});
-const Manifest = Schema.Record(Schema.String, Resource);
-const keys = [
-  "/models/isnet_fp16",
-  "/onnxruntime-web/ort-wasm-simd-threaded.wasm",
-  "/onnxruntime-web/ort-wasm-simd-threaded.mjs",
-];
+const keys = [...models.map((model) => `/models/${model.id}`), ...runtimeKeys];
 
 async function fetchChecked(url: string) {
   for (let attempt = 0; ; attempt++) {
@@ -43,7 +28,7 @@ const upstream: unknown = await (
   await fetchChecked(`${origin}resources.json`)
 ).json();
 const manifest = Schema.decodeUnknownSync(Manifest)(upstream);
-const selected: Record<string, typeof Resource.Type> = {};
+const selected: Record<string, Manifest[string]> = {};
 for (const key of keys) {
   const resource = manifest[key];
   if (!resource) throw new Error(`Missing model resource: ${key}`);

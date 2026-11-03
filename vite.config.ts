@@ -2,6 +2,7 @@ import { defineConfig } from "vite";
 import solid from "@solidjs/vite-plugin";
 import tailwindcss from "@tailwindcss/vite";
 import { VitePWA } from "vite-plugin-pwa";
+import { modelCacheName } from "./src/model-catalog.ts";
 
 const isolationHeaders = {
   "Cross-Origin-Opener-Policy": "same-origin",
@@ -31,12 +32,12 @@ export default defineConfig({
       ],
       manifest: {
         id: "/",
-        name: "Cutout — Background remover",
+        name: "Cutout",
         short_name: "Cutout",
         description:
           "Keep the good part. Private, on-device background removal.",
-        theme_color: "#f7f8f7",
-        background_color: "#f7f8f7",
+        theme_color: "#ffffff",
+        background_color: "#ffffff",
         display: "standalone",
         start_url: "/",
         scope: "/",
@@ -72,10 +73,11 @@ export default defineConfig({
           {
             urlPattern: ({ url }) =>
               url.origin === self.location.origin &&
-              url.pathname.startsWith("/models/1.7.0/"),
+              url.pathname.startsWith("/models/1.7.0/") &&
+              !url.searchParams.has("download"),
             handler: "CacheFirst",
             options: {
-              cacheName: "cutout-model-1.7.0-fp16",
+              cacheName: modelCacheName,
               cacheableResponse: { statuses: [200] },
             },
           },

@@ -16,7 +16,7 @@ self.onmessage = async (event: MessageEvent<unknown>) => {
   try {
     const image = await removeBackground(event.data.image, {
       publicPath: event.data.publicPath,
-      model: "isnet_fp16",
+      model: event.data.model,
       device: "cpu",
       proxyToWorker: false,
       fetchArgs: { cache: "no-store" },

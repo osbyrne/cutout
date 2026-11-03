@@ -1,8 +1,10 @@
 import { Schema } from "effect";
+import { ModelId } from "./model-catalog";
 
 export const RemovalRequest = Schema.Struct({
   image: Schema.instanceOf(Blob),
   publicPath: Schema.String,
+  model: ModelId,
 });
 
 export const RemovalResponse = Schema.Union([

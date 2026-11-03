@@ -54,9 +54,11 @@ For a different Cloudflare account, update `account_id` and choose an available 
 
 ## Install the app
 
-Open the deployed HTTPS site and choose **Install app**. Chromium browsers provide an installation prompt when supported. The app shows browser-specific instructions when that prompt is unavailable.
+Use your browser's installation menu to install the deployed HTTPS site. In Safari, choose **Add to Home Screen** on iPhone or iPad, or **File → Add to Dock** on Mac.
 
-Complete one removal while online to cache the model and app files. Later removals work offline while those caches remain available. The browser can evict cached data when device storage is low. App updates wait for your approval so a reload does not discard a result unexpectedly.
+Use the **Model** menu below the editor to download a model for offline use. It shows which model is stored on this device. Choose another model and click **Download and replace** to switch, or click **Remove model** to free its storage. A replacement keeps the existing model until the download finishes. Your selection persists after a reload.
+
+The first removal also downloads the selected model automatically. Later removals work offline while the app and model caches remain available. The browser can evict cached data when device storage is low. App updates wait for your approval so a reload does not discard a result unexpectedly.
 
 ## Reference
 

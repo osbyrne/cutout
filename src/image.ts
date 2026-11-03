@@ -1,5 +1,6 @@
 import { Effect, Schema } from "effect";
 import { RemovalResponse, type RemovalRequest } from "./protocol";
+import { modelPath, type ModelId } from "./model-catalog";
 
 export type ImageSource = {
   file: File;
@@ -66,6 +67,7 @@ export const readImage = (file: File) =>
 
 export function removeImage(
   source: ImageSource,
+  model: ModelId,
   onProgress: (message: Extract<RemovalResponse, { kind: "progress" }>) => void,
 ) {
   return Effect.tryPromise({
@@ -123,7 +125,8 @@ export function removeImage(
         };
         worker.postMessage({
           image: source.file,
-          publicPath: new URL("/models/1.7.0/", location.origin).href,
+          publicPath: new URL(modelPath, location.origin).href,
+          model,
         } satisfies RemovalRequest);
       }),
     catch: (error) =>
