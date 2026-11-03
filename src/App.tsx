@@ -424,9 +424,6 @@ export function App() {
           Cutout<span class="brand-dot">.</span>
         </a>
         <nav aria-label="Main navigation">
-          <a class="nav-link" href="#how-it-works">
-            How it works
-          </a>
           <Show when={!installed()}>
             <button
               class="button button--secondary install-button"
@@ -440,26 +437,7 @@ export function App() {
       </header>
 
       <main>
-        <section class="intro" aria-labelledby="headline">
-          <span class="eyebrow">
-            <span class="live-dot" />A little less background. A lot more
-            possibility.
-          </span>
-          <h1 id="headline">
-            Keep the{" "}
-            <span class="good-part">
-              good part
-              <svg viewBox="0 0 330 18" aria-hidden="true">
-                <path d="M4 12C88 1 218 1 325 8M31 15c99-7 205-6 265-3" />
-              </svg>
-            </span>
-            .
-          </h1>
-          <p>
-            Paste a picture. Lose the background.
-            <br class="mobile-break" /> Take your next idea anywhere.
-          </p>
-        </section>
+        <h1 class="sr-only">Background remover</h1>
 
         <section
           id="workspace"
@@ -468,9 +446,6 @@ export function App() {
           aria-busy={busy() ? "true" : "false"}
         >
           <div class="input-panel">
-            <span class="section-label">
-              <span class="step-number">01</span>Your picture, please.
-            </span>
             <div class="drop-area">
               <div class="upload-illustration" aria-hidden="true">
                 <span class="illustration-back" />
@@ -480,16 +455,7 @@ export function App() {
                 </span>
                 <span class="illustration-plus">+</span>
               </div>
-              <h2>
-                Drop the background.
-                <br />
-                Start with a picture.
-              </h2>
-              <p>
-                Drag an image here, or paste one
-                <br />
-                straight from your clipboard.
-              </p>
+              <p>Drop an image here</p>
               <button
                 class="button button--primary paste-button"
                 disabled={pastePending()}
@@ -527,15 +493,6 @@ export function App() {
               />
               <small>JPG, PNG, WebP or AVIF · Up to 20 MB / 16 MP</small>
             </div>
-            <div class="privacy-note">
-              <span class="privacy-icon">
-                <Icon name="lock" />
-              </span>
-              <div>
-                <strong>Your pictures stay yours.</strong>
-                <p>Processed on your device. Never uploaded.</p>
-              </div>
-            </div>
           </div>
 
           <div
@@ -544,14 +501,8 @@ export function App() {
             }}
             class="output-panel"
           >
-            <div class="output-heading">
-              <span class="section-label">
-                <span class="step-number">02</span>
-                {result()
-                  ? "Just the good part."
-                  : "A little preview of the magic."}
-              </span>
-              <Show when={source() || busy()}>
+            <Show when={source() || busy()}>
+              <div class="output-heading">
                 <button
                   class="icon-button"
                   onClick={reset}
@@ -560,8 +511,8 @@ export function App() {
                 >
                   <Icon name="close" />
                 </button>
-              </Show>
-            </div>
+              </div>
+            </Show>
             <Show
               when={source()}
               fallback={
@@ -569,24 +520,14 @@ export function App() {
                   <Show
                     when={workspace().kind === "reading"}
                     fallback={
-                      <>
-                        <div class="sample-photo">
-                          <img
-                            src="/samples/dog.jpg"
-                            alt="A pug waiting for its background to disappear"
-                            width="800"
-                            height="1000"
-                          />
-                          <span class="photo-tag">A very good subject.</span>
-                        </div>
-                        <span class="sample-sticker">
-                          <Icon name="sparkle" />
-                          Made for the spotlight.
-                        </span>
-                        <span class="sample-corner" aria-hidden="true">
-                          ↗
-                        </span>
-                      </>
+                      <div class="sample-photo">
+                        <img
+                          src="/samples/dog.jpg"
+                          alt="Sample photo of a pug"
+                          width="800"
+                          height="1000"
+                        />
+                      </div>
                     }
                   >
                     <div class="processing-overlay">
@@ -695,7 +636,7 @@ export function App() {
                           role="alert"
                         >
                           <Icon name="info" />
-                          <strong>Let’s give that another go.</strong>
+                          <strong>Background removal failed.</strong>
                           <p>{state().message}</p>
                           <button
                             class="button button--primary"
@@ -729,13 +670,12 @@ export function App() {
               when={result()}
               fallback={
                 <div class="sample-action">
-                  <span>No picture handy?</span>
                   <button
                     class="text-button"
                     onClick={() => void trySample()}
                     disabled={samplePending()}
                   >
-                    {samplePending() ? "Loading…" : "Try this one"}
+                    {samplePending() ? "Loading…" : "Try sample"}
                     <Icon name="arrow" />
                   </button>
                 </div>
@@ -809,112 +749,14 @@ export function App() {
                       Download PNG
                     </a>
                   </div>
-                  <p class="export-note">
-                    Always exported with a transparent background.
-                  </p>
                 </div>
               )}
             </Show>
           </div>
         </section>
-
-        <div class="under-workspace">
-          <span>
-            <Icon name="check" />
-            No sign-up
-          </span>
-          <span>
-            <Icon name="check" />
-            No watermarks
-          </span>
-          <span>
-            <Icon name="check" />
-            Original dimensions
-          </span>
-        </div>
-
-        <section
-          class="how-section"
-          id="how-it-works"
-          aria-labelledby="how-heading"
-        >
-          <div class="how-intro">
-            <span class="little-label">Less busywork. More making.</span>
-            <h2 id="how-heading">
-              Three steps.
-              <br /> Endless possibilities.
-            </h2>
-            <p>
-              For a presentation, a product shot,
-              <br />
-              or that very important dog sticker.
-            </p>
-          </div>
-          <div class="how-steps">
-            <article>
-              <span class="how-icon">
-                <Icon name="paste" />
-              </span>
-              <span class="how-step-number">01 / Bring a picture</span>
-              <h3>Paste. Upload. Drop.</h3>
-              <p>
-                A screenshot, a photo, a saved image.
-                <br />
-                Start wherever your picture is.
-              </p>
-            </article>
-            <article>
-              <span class="how-icon">
-                <Icon name="sparkle" />
-              </span>
-              <span class="how-step-number">02 / Let it do its thing</span>
-              <h3>Background, gone.</h3>
-              <p>
-                The model finds your subject and
-                <br />
-                takes care of the background.
-              </p>
-            </article>
-            <article>
-              <span class="how-icon">
-                <Icon name="copy" />
-              </span>
-              <span class="how-step-number">03 / Make it yours</span>
-              <h3>Copy and carry on.</h3>
-              <p>
-                Paste it into your next idea, or
-                <br />
-                download a transparent PNG.
-              </p>
-            </article>
-          </div>
-        </section>
-
-        <div class="app-note">
-          <span class="app-note-icon">
-            <Icon name="download" />
-          </span>
-          <p>
-            <strong>A little tool. Always within reach.</strong>
-            <span>
-              Install Cutout and open it like an app. After your first
-              successful removal, you can use it offline.
-            </span>
-          </p>
-          <Show when={!installed()}>
-            <button class="text-button" onClick={() => void install()}>
-              Make yourself at home
-              <Icon name="arrow" />
-            </button>
-          </Show>
-        </div>
       </main>
 
       <footer>
-        <a class="brand footer-brand" href="/">
-          Cutout<span class="brand-dot">.</span>
-        </a>
-        <span>Less background. More you.</span>
         <a
           href="https://github.com/osbyrne/cutout"
           target="_blank"
@@ -951,10 +793,7 @@ export function App() {
       </Show>
       <Show when={updateReady()}>
         <div class="update-banner" role="status">
-          <span>
-            A fresh Cutout is ready. Download or copy your result before
-            updating.
-          </span>
+          <span>An update is available. Save your result before updating.</span>
           <button
             class="button button--primary"
             disabled={busy()}
@@ -974,8 +813,7 @@ export function App() {
       <Show when={dragging()}>
         <div class="drag-overlay" aria-hidden="true">
           <Icon name="upload" />
-          <strong>Drop it like it’s a background.</strong>
-          <span>We’ll take it from here.</span>
+          <strong>Drop an image here</strong>
         </div>
       </Show>
       <div class="sr-only" role="status" aria-live="polite">
@@ -1007,10 +845,7 @@ export function App() {
           <span class="brand-mark">
             <Icon name="scissors" />
           </span>
-          <h2 id="install-heading">Give Cutout a little home.</h2>
-          <p>
-            Install it from your browser, then launch it like any other app.
-          </p>
+          <h2 id="install-heading">Install Cutout</h2>
           <ul>
             <li>
               <strong>iPhone or iPad</strong>

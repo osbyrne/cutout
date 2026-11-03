@@ -21,13 +21,13 @@ test("removes a real background, exports PNG, copies it, compares, and works off
   await context.grantPermissions(["clipboard-read", "clipboard-write"]);
   await page.goto("/");
   await expect(
-    page.getByRole("heading", { name: /Keep the good part/ }),
+    page.getByRole("region", { name: "Background remover", exact: true }),
   ).toBeVisible();
   await page.screenshot({
     path: info.outputPath("desktop.png"),
     fullPage: true,
   });
-  await page.getByRole("button", { name: "Try this one" }).click();
+  await page.getByRole("button", { name: "Try sample" }).click();
   const output = page.getByRole("img", {
     name: "Your image with its background removed",
     exact: true,
@@ -114,9 +114,9 @@ test("removes a real background, exports PNG, copies it, compares, and works off
   try {
     await page.reload();
     await expect(
-      page.getByRole("heading", { name: /Keep the good part/ }),
+      page.getByRole("region", { name: "Background remover", exact: true }),
     ).toBeVisible();
-    await page.getByRole("button", { name: "Try this one" }).click();
+    await page.getByRole("button", { name: "Try sample" }).click();
     await expect(output).toBeVisible({ timeout: 140_000 });
     await expect(
       page.getByText("You’re offline · cached models work here"),

@@ -6,7 +6,7 @@ test("the initial page and install dialog meet WCAG AA checks", async ({
 }) => {
   await page.goto("/");
   await expect(
-    page.getByRole("heading", { name: /Keep the good part/ }),
+    page.getByRole("region", { name: "Background remover", exact: true }),
   ).toBeVisible();
   const pageAudit = await new AxeBuilder({ page })
     .withTags(["wcag2a", "wcag2aa", "wcag21aa"])
