@@ -1,0 +1,7 @@
+node_modules/
+dist/
+public/models/
+test-results/
+playwright-report/
+bun.lock
+LICENSE.md
