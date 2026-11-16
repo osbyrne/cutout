@@ -118,7 +118,4 @@ export async function downloadModel(
     onProgress(Math.round((completed / total) * 100));
   }
   signal.throwIfAborted();
-  for (const model of models) {
-    if (model.id !== id) await removeModel(manifest, model.id);
-  }
 }

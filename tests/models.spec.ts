@@ -1,6 +1,6 @@
 import { expect, test } from "@playwright/test";
 
-test("downloads, replaces, uses, and removes models on this device", async ({
+test("keeps downloaded models and deletes only the selected model", async ({
   page,
   context,
 }) => {
@@ -24,12 +24,21 @@ test("downloads, replaces, uses, and removes models on this device", async ({
     name: "Background removal model",
   });
   await expect(select).toHaveValue("isnet_fp16");
+  await expect(
+    menu.getByRole("button", { name: "Delete model", exact: true }),
+  ).toHaveCount(0);
   await menu
     .getByRole("button", { name: "Download model", exact: true })
     .click();
   await expect(menu.getByRole("status")).toHaveText(
     "Downloaded on this device: ISNet FP16",
   );
+  await expect(
+    menu.getByRole("button", { name: "Download model", exact: true }),
+  ).toHaveCount(0);
+  await expect(
+    menu.getByRole("button", { name: "Delete model", exact: true }),
+  ).toBeEnabled();
   await page.reload();
   await expect(menu.getByRole("status")).toHaveText(
     "Downloaded on this device: ISNet FP16",
@@ -38,7 +47,7 @@ test("downloads, replaces, uses, and removes models on this device", async ({
   await select.selectOption("isnet_quint8");
   await context.setOffline(true);
   await menu
-    .getByRole("button", { name: "Download and replace", exact: true })
+    .getByRole("button", { name: "Download model", exact: true })
     .click();
   await expect(menu.getByRole("alert")).toBeVisible();
   await expect(menu.getByRole("status")).toHaveText(
@@ -54,21 +63,29 @@ test("downloads, replaces, uses, and removes models on this device", async ({
   await context.setOffline(false);
   await page.getByRole("button", { name: "Clear image", exact: true }).click();
 
+  const downloaded = ["ISNet FP16"];
   for (const model of [
     { id: "isnet_quint8", name: "ISNet INT8" },
     { id: "isnet", name: "ISNet FP32" },
   ]) {
     await select.selectOption(model.id);
     await menu
-      .getByRole("button", { name: "Download and replace", exact: true })
+      .getByRole("button", { name: "Download model", exact: true })
       .click();
+    downloaded.push(model.name);
     await expect(menu.getByRole("status")).toHaveText(
-      `Downloaded on this device: ${model.name}`,
+      `Downloaded on this device: ${downloaded.join(", ")}`,
     );
+    await expect(
+      menu.getByRole("button", { name: "Download model", exact: true }),
+    ).toHaveCount(0);
+    await expect(
+      menu.getByRole("button", { name: "Delete model", exact: true }),
+    ).toBeEnabled();
     await page.reload();
     await expect(select).toHaveValue(model.id);
     await expect(menu.getByRole("status")).toHaveText(
-      `Downloaded on this device: ${model.name}`,
+      `Downloaded on this device: ${downloaded.join(", ")}`,
     );
     await context.setOffline(true);
     await page.getByRole("button", { name: "Try sample", exact: true }).click();
@@ -101,7 +118,34 @@ test("downloads, replaces, uses, and removes models on this device", async ({
   }
 
   await context.setOffline(true);
-  await menu.getByRole("button", { name: "Remove model", exact: true }).click();
+  await menu.getByRole("button", { name: "Delete model", exact: true }).click();
+  await expect(menu.getByRole("status")).toHaveText(
+    "Downloaded on this device: ISNet FP16, ISNet INT8",
+  );
+  await page.reload();
+  await expect(select).toHaveValue("isnet");
+  await expect(menu.getByRole("status")).toHaveText(
+    "Downloaded on this device: ISNet FP16, ISNet INT8",
+  );
+  await expect(
+    menu.getByRole("button", { name: "Delete model", exact: true }),
+  ).toHaveCount(0);
+  await expect(
+    menu.getByRole("button", { name: "Download model", exact: true }),
+  ).toBeEnabled();
+  await select.selectOption("isnet_quint8");
+  await expect(
+    menu.getByRole("button", { name: "Download model", exact: true }),
+  ).toHaveCount(0);
+  await page.getByRole("button", { name: "Try sample", exact: true }).click();
+  await expect(output).toBeVisible({ timeout: 140_000 });
+  await page.getByRole("button", { name: "Clear image", exact: true }).click();
+  await menu.getByRole("button", { name: "Delete model", exact: true }).click();
+  await expect(menu.getByRole("status")).toHaveText(
+    "Downloaded on this device: ISNet FP16",
+  );
+  await select.selectOption("isnet_fp16");
+  await menu.getByRole("button", { name: "Delete model", exact: true }).click();
   await expect(menu.getByRole("status")).toHaveText("No model downloaded");
   await page.reload();
   await expect(menu.getByRole("status")).toHaveText("No model downloaded");
@@ -111,7 +155,7 @@ test("downloads, replaces, uses, and removes models on this device", async ({
   expect(errors).toEqual([]);
 });
 
-test("cancels a replacement without removing the downloaded model", async ({
+test("cancels a download without deleting the downloaded model", async ({
   page,
 }) => {
   await page.goto("/");
@@ -124,13 +168,13 @@ test("cancels a replacement without removing the downloaded model", async ({
   );
   await menu.getByRole("combobox").selectOption("isnet");
   await menu
-    .getByRole("button", { name: "Download and replace", exact: true })
+    .getByRole("button", { name: "Download model", exact: true })
     .click();
   await menu
     .getByRole("button", { name: "Cancel download", exact: true })
     .click();
   await expect(
-    menu.getByRole("button", { name: "Download and replace", exact: true }),
+    menu.getByRole("button", { name: "Download model", exact: true }),
   ).toBeEnabled();
   await expect(menu.getByRole("status")).toHaveText(
     "Downloaded on this device: ISNet FP16",

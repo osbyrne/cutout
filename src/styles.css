@@ -274,7 +274,7 @@ main {
   );
   background-size: 20px 20px;
 }
-.sample-preview {
+.empty-preview {
   height: 385px;
   border-radius: 13px;
   position: relative;
@@ -283,22 +283,6 @@ main {
   justify-content: center;
   overflow: hidden;
   border: 1px solid #dfe5d9;
-}
-.sample-photo {
-  position: relative;
-  transform: rotate(-6deg);
-  width: 238px;
-  height: 296px;
-  padding: 8px;
-  background: white;
-  box-shadow: 0 8px 22px #22321b23;
-  border-radius: 4px;
-}
-.sample-photo img {
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-  border-radius: 2px;
 }
 .sample-action {
   display: flex;
@@ -345,6 +329,72 @@ main {
   width: 100%;
   height: 100%;
   object-fit: contain;
+}
+.image-stage > .restore-original {
+  opacity: 0.25;
+  pointer-events: none;
+}
+.restore-canvas {
+  position: absolute;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  touch-action: none;
+  cursor: crosshair;
+}
+.brush-cursor {
+  position: absolute;
+  border: 1px solid white;
+  outline: 1px solid #213c33;
+  border-radius: 50%;
+  transform: translate(-50%, -50%);
+  pointer-events: none;
+}
+.brush-controls {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px 12px;
+  margin-top: 10px;
+  font-size: 11px;
+}
+.brush-button {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  border: 1px solid #dfe5dd;
+  border-radius: 7px;
+  padding: 7px 9px;
+  color: var(--foreground);
+  background: white;
+  font-size: 11px;
+}
+.brush-button svg {
+  width: 15px;
+  height: 15px;
+}
+.brush-button[aria-pressed="true"] {
+  border-color: #587747;
+}
+.brush-button:disabled,
+.export-actions a[aria-disabled="true"] {
+  opacity: 0.5;
+  cursor: default;
+}
+.brush-size,
+.original-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.brush-size input {
+  width: 80px;
+}
+.brush-controls input {
+  accent-color: var(--accent);
+}
+.original-toggle input {
+  margin: 0;
 }
 .processing-overlay {
   position: absolute;
@@ -459,22 +509,6 @@ progress::-moz-progress-bar {
   background: white;
   color: #3f5b34;
   box-shadow: 0 1px 2px #2c412214;
-}
-.swatches {
-  display: flex;
-  gap: 7px;
-}
-.swatch {
-  border: 1px solid #d5ddce;
-  width: 21px;
-  height: 21px;
-  border-radius: 50%;
-  padding: 0;
-  background-size: 8px 8px;
-}
-.swatch[aria-pressed="true"] {
-  outline: 1.5px solid #587747;
-  outline-offset: 2px;
 }
 .export-actions {
   display: grid;
@@ -666,10 +700,6 @@ progress::-moz-progress-bar {
   .drop-area {
     min-height: 410px;
   }
-  .sample-photo {
-    width: 206px;
-    height: 266px;
-  }
 }
 @media (max-width: 720px) {
   main {
@@ -711,12 +741,8 @@ progress::-moz-progress-bar {
     border-top: 1px solid #e2e8de;
     padding: 22px;
   }
-  .sample-preview {
+  .empty-preview {
     height: 330px;
-  }
-  .sample-photo {
-    width: 205px;
-    height: 260px;
   }
   .sample-action {
     min-height: 40px;

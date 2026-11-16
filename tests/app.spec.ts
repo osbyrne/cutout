@@ -78,12 +78,9 @@ test("removes a real background, exports PNG, copies it, compares, and works off
   await slider.focus();
   await page.keyboard.press("ArrowRight");
   await expect(slider).toHaveValue("51");
-  await page
-    .getByRole("button", { name: "Lavender preview background" })
-    .click();
   await expect(
-    page.getByRole("button", { name: "Lavender preview background" }),
-  ).toHaveAttribute("aria-pressed", "true");
+    page.getByRole("group", { name: "Preview background" }),
+  ).toHaveCount(0);
   const downloadEvent = page.waitForEvent("download");
   await page.getByRole("link", { name: "Download PNG" }).click();
   const download = await downloadEvent;
