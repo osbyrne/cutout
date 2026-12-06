@@ -61,7 +61,6 @@ export function App() {
   const [modelError, setModelError] = createSignal<string | null>(null);
   let modelDownload: AbortController | null = null;
   let input: HTMLInputElement | undefined;
-  let outputPanel: HTMLDivElement | undefined;
   let active: AbortController | null = null;
   let generation = 0;
   let dragDepth = 0;
@@ -88,6 +87,10 @@ export function App() {
       .map((model) => model.name)
       .join(", "),
   );
+  const modelSizeLabel = createMemo(() => {
+    const size = catalog()?.[`/models/${selectedModel()}`]?.size;
+    return size ? `${Math.round(size / 1_000_000)} MB` : null;
+  });
   const result = createMemo(() => {
     const state = workspace();
     return state.kind === "ready" ? state : null;
@@ -215,14 +218,6 @@ export function App() {
     let jobSource: ImageSource | null = null;
     const model = selectedModel();
     setWorkspace({ kind: "reading" });
-    if (matchMedia("(max-width: 720px)").matches) {
-      outputPanel?.scrollIntoView({
-        block: "start",
-        behavior: matchMedia("(prefers-reduced-motion: reduce)").matches
-          ? "instant"
-          : "smooth",
-      });
-    }
     const program = Effect.gen(function* () {
       const imageSource = yield* readImage(file);
       jobSource = imageSource;
@@ -269,15 +264,17 @@ export function App() {
         try: async (signal) => {
           const manifest = await readManifest();
           setCatalog(manifest);
-          await downloadModel(manifest, model, signal, (percent) => {
-            if (job !== generation) return;
-            setWorkspace({
-              kind: "processing",
-              source: imageSource,
-              detail: `Loading the model · ${percent}%`,
-              progress: percent,
+          if (!(await downloadedModels(manifest)).includes(model)) {
+            await downloadModel(manifest, model, signal, (percent) => {
+              if (job !== generation) return;
+              setWorkspace({
+                kind: "processing",
+                source: imageSource,
+                detail: `Downloading the model · ${percent}%`,
+                progress: percent,
+              });
             });
-          });
+          }
           if (job === generation)
             setSavedModels(await downloadedModels(manifest));
         },
@@ -298,7 +295,7 @@ export function App() {
         } else {
           const detail = message.key.includes("encode")
             ? "Preparing your transparent PNG…"
-            : "Finding the good part…";
+            : "";
           setWorkspace({
             kind: "processing",
             source: imageSource,
@@ -518,179 +515,49 @@ export function App() {
           aria-label="Background remover"
           aria-busy={busy() ? "true" : "false"}
         >
-          <div class="input-panel">
-            <div class="drop-area">
-              <button
-                class="button button--primary paste-button"
-                disabled={pastePending() || modelBusy()}
-                onClick={() => void pasteImage()}
-              >
-                <Icon name="paste" />
-                {pastePending() ? "Opening clipboard…" : "Paste image"}
-                <kbd>{shortcut}</kbd>
-              </button>
-              <div class="or-divider">
-                <span />
-                or
-                <span />
-              </div>
-              <button
-                class="button button--secondary upload-button"
-                disabled={modelBusy()}
-                onClick={() => input?.click()}
-              >
-                <Icon name="upload" />
-                Upload image
-              </button>
-              <input
-                ref={(element) => {
-                  input = element;
-                }}
-                class="sr-only"
-                type="file"
-                accept="image/jpeg,image/png,image/webp,image/avif"
-                aria-label="Upload an image"
-                onChange={(event) => {
-                  const files = event.currentTarget.files;
-                  if (files?.length) accept(files);
-                  event.currentTarget.value = "";
-                }}
-              />
-            </div>
-          </div>
-
-          <div
-            ref={(element) => {
-              outputPanel = element;
-            }}
-            class="output-panel"
-          >
-            <Show when={source() || busy()}>
-              <div class="output-heading">
-                <button
-                  class="icon-button"
-                  onClick={reset}
-                  aria-label={busy() ? "Cancel processing" : "Clear image"}
-                  title={busy() ? "Cancel processing" : "Clear image"}
-                >
-                  <Icon name="close" />
-                </button>
-              </div>
-            </Show>
-            <Show
-              when={source()}
-              fallback={
-                <div class="empty-preview checkerboard">
-                  <Show
-                    when={workspace().kind === "reading"}
-                    fallback={null}
-                  >
-                    <div class="processing-overlay">
-                      <span class="spinner" />
-                      <strong>Opening your picture…</strong>
-                      <button class="button button--secondary" onClick={reset}>
-                        Cancel
-                      </button>
-                    </div>
-                  </Show>
-                </div>
-              }
-            >
-              {(currentSource) => (
-                <>
-                  <Show
-                    when={result()}
-                    fallback={
-                      <div class="image-stage checkerboard">
-                        <img
-                          class="source-image"
-                          src={currentSource().url}
-                          alt="Your original picture"
-                        />
-                        <Show when={progress()}>
-                          {(state) => (
-                            <div class="processing-overlay">
-                              <span class="spinner" />
-                              <strong>{state().detail}</strong>
-                              <Show when={state().progress !== null}>
-                                <progress
-                                  max="100"
-                                  value={state().progress ?? 0}
-                                  aria-label="Model download progress"
-                                />
-                              </Show>
-                              <p>
-                                The first picture downloads a model (~96 MB).
-                                <br />
-                                Your next one will use the cached copy.
-                              </p>
-                              <button
-                                class="button button--secondary"
-                                onClick={reset}
-                              >
-                                Cancel
-                              </button>
-                            </div>
-                          )}
-                        </Show>
-                        <Show when={failed()}>
-                          {(state) => (
-                            <div
-                              class="processing-overlay error-overlay"
-                              role="alert"
-                            >
-                              <Icon name="info" />
-                              <strong>Background removal failed.</strong>
-                              <p>{state().message}</p>
-                              <button
-                                class="button button--primary"
-                                onClick={() => start(state().source.file)}
-                              >
-                                Try again
-                              </button>
-                              <button
-                                class="button button--tertiary"
-                                onClick={reset}
-                              >
-                                Choose another picture
-                              </button>
-                            </div>
-                          )}
-                        </Show>
-                      </div>
-                    }
-                  >
-                    {(ready) => (
-                      <RestoreEditor
-                        source={ready().source}
-                        image={ready().image}
-                        url={exportImage()?.url ?? ready().url}
-                        compare={view() === "compare"}
-                        onResultView={() => setView("result")}
-                        onChange={updateEditedImage}
-                        onBusy={setEditingBusy}
-                        onError={(message) => inform(message, "error")}
-                      />
-                    )}
-                  </Show>
-                  <div class="image-metadata">
-                    <span title={currentSource().file.name}>
-                      {currentSource().file.name}
-                    </span>
-                    <span>
-                      {currentSource().width} × {currentSource().height}
-                    </span>
-                  </div>
-                </>
-              )}
-            </Show>
-
-            <Show
-              when={result()}
-              fallback={
-                <div class="sample-action">
+          <Show
+            when={source() || busy()}
+            fallback={
+              <div class="input-panel">
+                <div class="drop-area">
                   <button
-                    class="text-button"
+                    class="button button--primary paste-button"
+                    disabled={pastePending() || modelBusy()}
+                    onClick={() => void pasteImage()}
+                  >
+                    <Icon name="paste" />
+                    {pastePending() ? "Opening clipboard…" : "Paste image"}
+                    <kbd>{shortcut}</kbd>
+                  </button>
+                  <div class="or-divider">
+                    <span />
+                    or
+                    <span />
+                  </div>
+                  <button
+                    class="button button--secondary upload-button"
+                    disabled={modelBusy()}
+                    onClick={() => input?.click()}
+                  >
+                    <Icon name="upload" />
+                    Upload image
+                  </button>
+                  <input
+                    ref={(element) => {
+                      input = element;
+                    }}
+                    class="sr-only"
+                    type="file"
+                    accept="image/jpeg,image/png,image/webp,image/avif"
+                    aria-label="Upload an image"
+                    onChange={(event) => {
+                      const files = event.currentTarget.files;
+                      if (files?.length) accept(files);
+                      event.currentTarget.value = "";
+                    }}
+                  />
+                  <button
+                    class="text-button sample-button"
                     onClick={() => void trySample()}
                     disabled={samplePending() || modelBusy()}
                   >
@@ -698,64 +565,195 @@ export function App() {
                     <Icon name="arrow" />
                   </button>
                 </div>
-              }
-            >
-              {(ready) => (
-                <div class="result-controls">
-                  <div class="preview-options">
-                    <div
-                      class="view-switch"
-                      role="group"
-                      aria-label="Preview view"
+              </div>
+            }
+          >
+            <div class="output-panel">
+              <Show when={source() || busy()}>
+                <div class="output-heading">
+                  <button
+                    class="icon-button"
+                    onClick={reset}
+                    aria-label={busy() ? "Cancel processing" : "Clear image"}
+                    title={busy() ? "Cancel processing" : "Clear image"}
+                  >
+                    <Icon name="close" />
+                  </button>
+                </div>
+              </Show>
+              <Show
+                when={source()}
+                fallback={
+                  <div class="empty-preview checkerboard">
+                    <Show when={workspace().kind === "reading"} fallback={null}>
+                      <div class="processing-overlay">
+                        <span class="spinner" />
+                        <strong>Opening your picture…</strong>
+                        <button
+                          class="button button--secondary"
+                          onClick={reset}
+                        >
+                          Cancel
+                        </button>
+                      </div>
+                    </Show>
+                  </div>
+                }
+              >
+                {(currentSource) => (
+                  <>
+                    <Show
+                      when={result()}
+                      fallback={
+                        <div class="image-stage checkerboard">
+                          <img
+                            class="source-image"
+                            src={currentSource().url}
+                            alt="Your original picture"
+                          />
+                          <Show when={progress()}>
+                            {(state) => (
+                              <div class="processing-overlay">
+                                <span class="spinner" />
+                                <Show when={state().detail}>
+                                  <strong>{state().detail}</strong>
+                                </Show>
+                                <Show when={state().progress !== null}>
+                                  <progress
+                                    max="100"
+                                    value={state().progress ?? 0}
+                                    aria-label="Model download progress"
+                                  />
+                                </Show>
+                                <Show when={state().progress !== null}>
+                                  <p>
+                                    Downloading the model once
+                                    {modelSizeLabel()
+                                      ? ` (~${modelSizeLabel()})`
+                                      : ""}
+                                    .<br />
+                                    Next time it loads from this device.
+                                  </p>
+                                </Show>
+                                <button
+                                  class="button button--secondary"
+                                  onClick={reset}
+                                >
+                                  Cancel
+                                </button>
+                              </div>
+                            )}
+                          </Show>
+                          <Show when={failed()}>
+                            {(state) => (
+                              <div
+                                class="processing-overlay error-overlay"
+                                role="alert"
+                              >
+                                <Icon name="info" />
+                                <strong>Background removal failed.</strong>
+                                <p>{state().message}</p>
+                                <button
+                                  class="button button--primary"
+                                  onClick={() => start(state().source.file)}
+                                >
+                                  Try again
+                                </button>
+                                <button
+                                  class="button button--tertiary"
+                                  onClick={reset}
+                                >
+                                  Choose another picture
+                                </button>
+                              </div>
+                            )}
+                          </Show>
+                        </div>
+                      }
                     >
-                      <button
-                        aria-pressed={view() === "result" ? "true" : "false"}
-                        disabled={editingBusy()}
-                        onClick={() => setView("result")}
+                      {(ready) => (
+                        <RestoreEditor
+                          source={ready().source}
+                          image={ready().image}
+                          url={exportImage()?.url ?? ready().url}
+                          compare={view() === "compare"}
+                          onResultView={() => setView("result")}
+                          onChange={updateEditedImage}
+                          onBusy={setEditingBusy}
+                          onError={(message) => inform(message, "error")}
+                        />
+                      )}
+                    </Show>
+                    <div class="image-metadata">
+                      <span title={currentSource().file.name}>
+                        {currentSource().file.name}
+                      </span>
+                      <span>
+                        {currentSource().width} × {currentSource().height}
+                      </span>
+                    </div>
+                  </>
+                )}
+              </Show>
+
+              <Show when={result()}>
+                {(ready) => (
+                  <div class="result-controls">
+                    <div class="preview-options">
+                      <div
+                        class="view-switch"
+                        role="group"
+                        aria-label="Preview view"
                       >
-                        Result
-                      </button>
+                        <button
+                          aria-pressed={view() === "result" ? "true" : "false"}
+                          disabled={editingBusy()}
+                          onClick={() => setView("result")}
+                        >
+                          Result
+                        </button>
+                        <button
+                          aria-pressed={view() === "compare" ? "true" : "false"}
+                          disabled={editingBusy()}
+                          onClick={() => setView("compare")}
+                        >
+                          Compare
+                        </button>
+                      </div>
+                    </div>
+                    <div class="export-actions">
                       <button
-                        aria-pressed={view() === "compare" ? "true" : "false"}
-                        disabled={editingBusy()}
-                        onClick={() => setView("compare")}
+                        class="button button--primary"
+                        onClick={() => void copyImage()}
+                        disabled={editingBusy() || copyStatus() === "copying"}
                       >
-                        Compare
+                        <Icon
+                          name={copyStatus() === "copied" ? "check" : "copy"}
+                        />
+                        {copyStatus() === "copied"
+                          ? "Copied!"
+                          : copyStatus() === "copying"
+                            ? "Copying…"
+                            : "Copy image"}
                       </button>
+                      <a
+                        class="button button--secondary"
+                        href={editingBusy() ? undefined : exportImage()?.url}
+                        aria-disabled={editingBusy() ? "true" : undefined}
+                        onClick={(event) => {
+                          if (editingBusy()) event.preventDefault();
+                        }}
+                        download={outputFilename(ready().source.file.name)}
+                      >
+                        <Icon name="download" />
+                        Download PNG
+                      </a>
                     </div>
                   </div>
-                  <div class="export-actions">
-                    <button
-                      class="button button--primary"
-                      onClick={() => void copyImage()}
-                      disabled={editingBusy() || copyStatus() === "copying"}
-                    >
-                      <Icon
-                        name={copyStatus() === "copied" ? "check" : "copy"}
-                      />
-                      {copyStatus() === "copied"
-                        ? "Copied!"
-                        : copyStatus() === "copying"
-                          ? "Copying…"
-                          : "Copy image"}
-                    </button>
-                    <a
-                      class="button button--secondary"
-                      href={editingBusy() ? undefined : exportImage()?.url}
-                      aria-disabled={editingBusy() ? "true" : undefined}
-                      onClick={(event) => {
-                        if (editingBusy()) event.preventDefault();
-                      }}
-                      download={outputFilename(ready().source.file.name)}
-                    >
-                      <Icon name="download" />
-                      Download PNG
-                    </a>
-                  </div>
-                </div>
-              )}
-            </Show>
-          </div>
+                )}
+              </Show>
+            </div>
+          </Show>
         </section>
 
         <section
