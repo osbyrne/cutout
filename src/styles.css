@@ -100,8 +100,8 @@ main {
   flex-shrink: 0;
 }
 .workspace {
-  display: grid;
-  grid-template-columns: 44% 56%;
+  display: flex;
+  flex-direction: column;
   background: white;
   border: 1px solid #dce3da;
   border-radius: 22px;
@@ -176,7 +176,7 @@ main {
   margin: 0;
 }
 .input-panel {
-  padding: 28px 30px 20px;
+  padding: 28px 30px;
   display: flex;
   flex-direction: column;
 }
@@ -185,9 +185,12 @@ main {
   align-items: center;
   flex-direction: column;
   justify-content: center;
-  min-height: 404px;
+  min-height: clamp(420px, 62vh, 640px);
   flex: 1;
   padding: 25px 0 22px;
+}
+.sample-button {
+  margin-top: 18px;
 }
 .paste-button,
 .upload-button {
@@ -228,7 +231,6 @@ main {
 }
 .output-panel {
   background: #f3f5f0;
-  border-left: 1px solid #e2e8de;
   padding: 28px 27px 19px;
   display: flex;
   flex-direction: column;
@@ -275,7 +277,7 @@ main {
   background-size: 20px 20px;
 }
 .empty-preview {
-  height: 385px;
+  height: clamp(420px, 62vh, 640px);
   border-radius: 13px;
   position: relative;
   display: flex;
@@ -283,17 +285,6 @@ main {
   justify-content: center;
   overflow: hidden;
   border: 1px solid #dfe5d9;
-}
-.sample-action {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 10px;
-  min-height: 54px;
-  padding-top: 7px;
-  font-size: 10px;
-  color: #536957;
-  flex: 1;
 }
 .text-button {
   display: inline-flex;
@@ -315,7 +306,7 @@ main {
 }
 .image-stage {
   position: relative;
-  height: 350px;
+  height: clamp(420px, 62vh, 640px);
   width: 100%;
   border: 1px solid #dfe5d9;
   border-radius: 12px;
@@ -482,13 +473,17 @@ progress::-moz-progress-bar {
 }
 .result-controls {
   margin-top: auto;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 12px;
+  padding-top: 8px;
 }
 .preview-options {
   display: flex;
-  justify-content: space-between;
   align-items: center;
   gap: 10px;
-  margin: 15px 0 13px;
 }
 .view-switch {
   display: flex;
@@ -514,6 +509,7 @@ progress::-moz-progress-bar {
   display: grid;
   grid-template-columns: 1fr 1fr;
   gap: 9px;
+  width: min(100%, 360px);
 }
 .export-actions .button {
   width: 100%;
@@ -690,15 +686,9 @@ progress::-moz-progress-bar {
   main {
     width: calc(100% - 48px);
   }
-  .workspace {
-    grid-template-columns: 46% 54%;
-  }
   .input-panel,
   .output-panel {
     padding: 23px 20px 20px;
-  }
-  .drop-area {
-    min-height: 410px;
   }
 }
 @media (max-width: 720px) {
@@ -719,14 +709,13 @@ progress::-moz-progress-bar {
     width: 100%;
   }
   .workspace {
-    grid-template-columns: 1fr;
     border-radius: 17px;
   }
   .input-panel {
     padding: 21px 22px 18px;
   }
   .drop-area {
-    min-height: 0;
+    min-height: 360px;
     padding: 27px 0 23px;
   }
   .paste-button,
@@ -737,19 +726,14 @@ progress::-moz-progress-bar {
     width: min(100%, 280px);
   }
   .output-panel {
-    border-left: 0;
-    border-top: 1px solid #e2e8de;
     padding: 22px;
   }
-  .empty-preview {
-    height: 330px;
-  }
-  .sample-action {
-    min-height: 40px;
-    padding-top: 12px;
-  }
+  .empty-preview,
   .image-stage {
-    height: 340px;
+    height: 380px;
+  }
+  .export-actions {
+    width: 100%;
   }
   .update-banner {
     flex-wrap: wrap;
