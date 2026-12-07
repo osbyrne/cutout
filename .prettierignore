@@ -1,5 +1,6 @@
 node_modules/
 dist/
+.alchemy/
 public/models/
 test-results/
 playwright-report/
