@@ -2,7 +2,7 @@
 
 Paste or upload a picture, remove its background on your device, and copy or download a transparent PNG.
 
-Cutout uses Solid 2, Effect 4, HeroUI CSS, and Cloudflare Workers Static Assets. GitHub Actions checks each change. Cloudflare's Git integration deploys pushes to `trunk`.
+Cutout uses Solid 2, Effect 4, HeroUI CSS, Alchemy, and Cloudflare Workers Static Assets. GitHub Actions deploys pushes to `main` (and `trunk`) with Alchemy.
 
 ## Run locally
 
@@ -30,27 +30,30 @@ Use `TEST_BASE_URL=https://your-worker.workers.dev bun run test` to check a depl
 
 ## Deploy from GitHub
 
-The repository is [osbyrne/cutout](https://github.com/osbyrne/cutout). Its deployment branch is `trunk`.
+The repository is [osbyrne/cutout](https://github.com/osbyrne/cutout). Infrastructure is defined with [Alchemy](https://alchemy.run) using Cloudflare remote state (`Cloudflare.state()`):
 
-The Worker is connected to GitHub through the Cloudflare dashboard. In **Workers & Pages → cutout → Settings → Builds**, use these settings:
+- `alchemy.run.ts` builds Cutout (`bun run build`) and deploys `dist/` as a Cloudflare Workers Static Assets Worker (`cutout` in the `prod` stage).
+- `stacks/github.ts` mints a scoped Cloudflare Account API token and writes `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID` to GitHub Actions secrets.
+- `.github/workflows/deploy.yml` runs `bun alchemy deploy --stage prod --yes` automatically on pushes to `main` (and `trunk`).
 
-- Repository: `osbyrne/cutout`
-- Production branch: `trunk`
-- Build command: `bun run build`
-- Deploy command: `bunx wrangler deploy`
+### One-time CI credential bootstrap
 
-Push to `trunk`, then confirm that the build and deployment succeed in Cloudflare. Cloudflare manages its deployment credentials. No `CLOUDFLARE_API_TOKEN` secret is needed in GitHub Actions.
-
-The GitHub **Check** workflow installs locked dependencies, checks formatting and TypeScript, builds the app, and runs browser tests. It runs independently of Cloudflare's deployment. Pull requests run the same checks without a production deployment.
-
-To deploy from this machine with an existing Wrangler login, run:
+Deploy the GitHub IaC stack once with a Cloudflare profile that can create Account API tokens (Cloudflare OAuth with `account_api_tokens:create`, or an API Key/Token) and GitHub auth (`gh-cli` or `GITHUB_TOKEN`):
 
 ```sh
-bun run models:prepare
-bun run deploy
+GITHUB_TOKEN="$(gh auth token)" bun run deploy:github -- --profile osbyrne
 ```
 
-For a different Cloudflare account, update `account_id` and choose an available Worker `name` in `wrangler.jsonc` before deploying.
+Re-run `deploy:github` whenever you want to rotate the CI token or adjust its permissions.
+
+### Deploy locally
+
+With a default Alchemy Cloudflare profile configured, deploy a personal stage or production directly:
+
+```sh
+bun run deploy
+bun run deploy:prod
+```
 
 ## Install the app
 
