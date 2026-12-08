@@ -2,6 +2,8 @@
 
 Paste or upload a picture, remove its background on your device, and copy or download a transparent PNG.
 
+Upload several pictures or a whole folder to process them as a batch. Each transparent PNG downloads as soon as it's ready.
+
 Cutout uses Solid 2, Effect 4, HeroUI CSS, Alchemy, and Cloudflare Workers Static Assets. GitHub Actions deploys pushes to `main` (and `trunk`) with Alchemy.
 
 ## Run locally
@@ -24,7 +26,7 @@ bunx playwright install chromium
 bun run test
 ```
 
-The tests run against the production preview. They perform real background removal, check transparent and opaque pixels, preserve image dimensions, download a PNG, read back a copied image, paste from the clipboard, compare images, and process another image offline. They also cover file validation, paste events, file drops, cancellation, installation assets, a small screen, and automated accessibility checks.
+The tests run against the production preview. They perform real background removal, check transparent and opaque pixels, preserve image dimensions, download a PNG, read back a copied image, paste from the clipboard, compare images, and process another image offline. They also cover batches of selected images and folders, file validation, paste events, file drops, cancellation, installation assets, a small screen, and automated accessibility checks.
 
 Use `TEST_BASE_URL=https://your-worker.workers.dev bun run test` to check a deployed site. The file tests still read the sample from this checkout.
 
@@ -62,6 +64,14 @@ Use your browser's installation menu to install the deployed HTTPS site. In Safa
 Use the **Model** menu below the editor to download a model for offline use. It shows which model is stored on this device. Choose another model and click **Download and replace** to switch, or click **Remove model** to free its storage. A replacement keeps the existing model until the download finishes. Your selection persists after a reload.
 
 The first removal also downloads the selected model automatically. Later removals work offline while the app and model caches remain available. The browser can evict cached data when device storage is low. App updates wait for your approval so a reload does not discard a result unexpectedly.
+
+## Performance
+
+Batches can run several workers at once, sized to the device's memory and cores. Today every worker uses all of the CPU's cores. On an Apple M2, that setting is no faster than a single worker, while splitting the 8 cores between 4 workers processed about 20% more images per minute:
+
+![Batch throughput by workers and threads on an Apple M2](docs/benchmarks/batch-throughput.svg)
+
+Read the [benchmark method and findings](docs/benchmarks.md), or download the [raw results as CSV](bench/results/apple-m2-8c-8gb.csv). Run `bun run bench` to measure your own machine.
 
 ## Reference
 

@@ -9,6 +9,8 @@
     "dev": "bun run models:prepare && vite --host 127.0.0.1",
     "check": "tsc --noEmit",
     "test": "playwright test",
+    "bench": "playwright test -c bench/playwright.config.ts",
+    "bench:chart": "bun bench/chart.ts",
     "build": "bun run models:prepare && vite build",
     "preview": "vite preview --host 127.0.0.1",
     "deploy": "alchemy deploy",
