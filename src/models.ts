@@ -119,3 +119,42 @@ export async function downloadModel(
   }
   signal.throwIfAborted();
 }
+
+/** Waits briefly for the service worker so model downloads can be cached. */
+async function waitForServiceWorker(signal: AbortSignal) {
+  if (
+    !import.meta.env.PROD ||
+    !("serviceWorker" in navigator) ||
+    navigator.serviceWorker.controller
+  )
+    return;
+  await new Promise<void>((resolve) => {
+    const finish = () => {
+      navigator.serviceWorker.removeEventListener("controllerchange", finish);
+      signal.removeEventListener("abort", finish);
+      clearTimeout(timer);
+      resolve();
+    };
+    const timer = setTimeout(finish, 5_000);
+    navigator.serviceWorker.addEventListener("controllerchange", finish, {
+      once: true,
+      signal,
+    });
+    signal.addEventListener("abort", finish, { once: true });
+    if (navigator.serviceWorker.controller) finish();
+  });
+}
+
+/** Makes sure the model is cached on this device, downloading it if needed. */
+export async function ensureModel(
+  id: ModelId,
+  signal: AbortSignal,
+  onProgress: (percent: number) => void,
+): Promise<Manifest> {
+  await waitForServiceWorker(signal);
+  signal.throwIfAborted();
+  const manifest = await readManifest();
+  if (!(await downloadedModels(manifest)).includes(id))
+    await downloadModel(manifest, id, signal, onProgress);
+  return manifest;
+}

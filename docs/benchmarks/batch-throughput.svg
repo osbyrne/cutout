@@ -1,0 +1,153 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="760" height="630" viewBox="0 0 760 630" role="img" aria-labelledby="chart-title chart-desc">
+<title id="chart-title">Batch throughput by workers and threads on Apple M2</title>
+<desc id="chart-desc">1 worker × 8 threads: 0.8 MP photos 22.0, 11.3 MP photos 19.9 images per minute. 2 workers × 8 threads: 0.8 MP photos 22.1, 11.3 MP photos 21.4 images per minute. 3 workers × 8 threads: 0.8 MP photos 21.3, 11.3 MP photos 21.2 images per minute. 4 workers × 8 threads: 0.8 MP photos 21.3, 11.3 MP photos 20.9 images per minute. 1 worker × 4 threads: 0.8 MP photos 20.7, 11.3 MP photos 19.0 images per minute. 2 workers × 4 threads: 0.8 MP photos 25.4, 11.3 MP photos 24.0 images per minute. 3 workers × 2 threads: 0.8 MP photos 24.6, 11.3 MP photos 22.8 images per minute. 4 workers × 2 threads: 0.8 MP photos 26.6, 11.3 MP photos 26.1 images per minute. 6 workers × 1 thread: 0.8 MP photos 23.6, 11.3 MP photos 19.8 images per minute. 8 workers × 1 thread: 0.8 MP photos 22.1, 11.3 MP photos 22.7 images per minute.</desc>
+<style>
+  text { font-family: system-ui, -apple-system, "Segoe UI", sans-serif; }
+  .title { font-size: 17px; font-weight: 600; }
+  .subtitle, .legend, .tick, .axis-title { font-size: 12px; }
+  .note { font-size: 11px; }
+  .tick, .value { font-variant-numeric: tabular-nums; }
+  .group { font-size: 12px; font-weight: 600; }
+  .row { font-size: 12.5px; }
+  .value { font-size: 12px; font-weight: 600; }
+  .grid, .baseline { stroke-width: 1; }
+  .whisker { stroke-opacity: 0.55; stroke-width: 1.25; }
+  .surface { fill: #ffffff; }
+  .title, .group, .row, .value { fill: #191919; }
+  .subtitle, .legend, .tick, .axis-title, .note { fill: #666666; }
+  .grid { stroke: #e7e7e7; }
+  .baseline { stroke: #c2c2c2; }
+  .whisker { stroke: #191919; }
+  .series-1 { fill: #257de0; }
+  .series-2 { fill: #f47230; }
+  @media (prefers-color-scheme: dark) {
+    .surface { fill: #191919; }
+    .title, .group, .row, .value { fill: #efefef; }
+    .subtitle, .legend, .tick, .axis-title, .note { fill: #9c9c9c; }
+    .grid { stroke: #303030; }
+    .baseline { stroke: #474747; }
+    .whisker { stroke: #efefef; }
+    .series-1 { fill: #338ced; }
+    .series-2 { fill: #e76624; }
+  }
+</style>
+<rect class="surface" width="760" height="630" rx="12"/>
+<text x="24.0" y="36.0" class="title">Batch throughput on Apple M2 (8 cores, 8 GB)</text>
+<text x="24.0" y="58.0" class="subtitle">Images per minute, mean of 3 runs; whiskers show the slowest and fastest run. Higher is better.</text>
+<rect x="24" y="76" width="12" height="12" rx="3" class="series-1"/>
+<text x="42.0" y="86.5" class="legend">0.8 MP photos (12 per batch)</text>
+<rect x="245.20000000000002" y="76" width="12" height="12" rx="3" class="series-2"/>
+<text x="263.2" y="86.5" class="legend">11.3 MP photos (8 per batch)</text>
+<line x1="196" x2="196" y1="112" y2="572" class="baseline"/>
+<text x="196.0" y="590.0" class="tick" text-anchor="middle">0</text>
+<line x1="279.3333333333333" x2="279.3333333333333" y1="112" y2="572" class="grid"/>
+<text x="279.3" y="590.0" class="tick" text-anchor="middle">5</text>
+<line x1="362.66666666666663" x2="362.66666666666663" y1="112" y2="572" class="grid"/>
+<text x="362.7" y="590.0" class="tick" text-anchor="middle">10</text>
+<line x1="446" x2="446" y1="112" y2="572" class="grid"/>
+<text x="446.0" y="590.0" class="tick" text-anchor="middle">15</text>
+<line x1="529.3333333333333" x2="529.3333333333333" y1="112" y2="572" class="grid"/>
+<text x="529.3" y="590.0" class="tick" text-anchor="middle">20</text>
+<line x1="612.6666666666667" x2="612.6666666666667" y1="112" y2="572" class="grid"/>
+<text x="612.7" y="590.0" class="tick" text-anchor="middle">25</text>
+<line x1="696" x2="696" y1="112" y2="572" class="grid"/>
+<text x="696.0" y="590.0" class="tick" text-anchor="middle">30</text>
+<text x="446.0" y="612.0" class="axis-title" text-anchor="middle">Images per minute</text>
+<text x="24.0" y="132.0" class="group">Every worker uses all 8 threads</text>
+<text x="182.0" y="166.0" class="row" text-anchor="end">1 worker × 8 threads</text>
+<path class="series-1" d="M197,149 H558.3888888888889 a4,4 0 0 1 4,4 V157 a4,4 0 0 1 -4,4 H197 Z"><title>1 worker × 8 threads, 0.8 MP photos: 22.0 images/min (runs 21.7–22.3)</title></path>
+<line class="whisker" x1="557.5" x2="568.3333333333334" y1="155" y2="155"/>
+<line class="whisker" x1="557.5" x2="557.5" y1="152" y2="158"/>
+<line class="whisker" x1="568.3333333333334" x2="568.3333333333334" y1="152" y2="158"/>
+<path class="series-2" d="M197,163 H523.3888888888889 a4,4 0 0 1 4,4 V171 a4,4 0 0 1 -4,4 H197 Z"><title>1 worker × 8 threads, 11.3 MP photos: 19.9 images/min (runs 19.5–20.1)</title></path>
+<line class="whisker" x1="520.6666666666667" x2="531" y1="169" y2="169"/>
+<line class="whisker" x1="520.6666666666667" x2="520.6666666666667" y1="166" y2="172"/>
+<line class="whisker" x1="531" x2="531" y1="166" y2="172"/>
+<text x="182.0" y="200.0" class="row" text-anchor="end">2 workers × 8 threads</text>
+<text x="182.0" y="214.0" class="note" text-anchor="end">the app’s current setting</text>
+<path class="series-1" d="M197,189 H560.2222222222222 a4,4 0 0 1 4,4 V197 a4,4 0 0 1 -4,4 H197 Z"><title>2 workers × 8 threads, 0.8 MP photos: 22.1 images/min (runs 21.2–22.7)</title></path>
+<line class="whisker" x1="549.3333333333333" x2="573.6666666666666" y1="195" y2="195"/>
+<line class="whisker" x1="549.3333333333333" x2="549.3333333333333" y1="192" y2="198"/>
+<line class="whisker" x1="573.6666666666666" x2="573.6666666666666" y1="192" y2="198"/>
+<text x="579.7" y="199.0" class="value">22.1</text>
+<path class="series-2" d="M197,203 H549.0555555555555 a4,4 0 0 1 4,4 V211 a4,4 0 0 1 -4,4 H197 Z"><title>2 workers × 8 threads, 11.3 MP photos: 21.4 images/min (runs 20.4–22.2)</title></path>
+<line class="whisker" x1="536.1666666666667" x2="565.5" y1="209" y2="209"/>
+<line class="whisker" x1="536.1666666666667" x2="536.1666666666667" y1="206" y2="212"/>
+<line class="whisker" x1="565.5" x2="565.5" y1="206" y2="212"/>
+<text x="571.5" y="213.0" class="value">21.4</text>
+<text x="182.0" y="246.0" class="row" text-anchor="end">3 workers × 8 threads</text>
+<path class="series-1" d="M197,229 H546.8333333333334 a4,4 0 0 1 4,4 V237 a4,4 0 0 1 -4,4 H197 Z"><title>3 workers × 8 threads, 0.8 MP photos: 21.3 images/min (runs 20.6–21.8)</title></path>
+<line class="whisker" x1="539.6666666666667" x2="560" y1="235" y2="235"/>
+<line class="whisker" x1="539.6666666666667" x2="539.6666666666667" y1="232" y2="238"/>
+<line class="whisker" x1="560" x2="560" y1="232" y2="238"/>
+<path class="series-2" d="M197,243 H545.3333333333333 a4,4 0 0 1 4,4 V251 a4,4 0 0 1 -4,4 H197 Z"><title>3 workers × 8 threads, 11.3 MP photos: 21.2 images/min (runs 20.8–21.9)</title></path>
+<line class="whisker" x1="541.8333333333333" x2="560.1666666666667" y1="249" y2="249"/>
+<line class="whisker" x1="541.8333333333333" x2="541.8333333333333" y1="246" y2="252"/>
+<line class="whisker" x1="560.1666666666667" x2="560.1666666666667" y1="246" y2="252"/>
+<text x="182.0" y="286.0" class="row" text-anchor="end">4 workers × 8 threads</text>
+<path class="series-1" d="M197,269 H547.0555555555554 a4,4 0 0 1 4,4 V277 a4,4 0 0 1 -4,4 H197 Z"><title>4 workers × 8 threads, 0.8 MP photos: 21.3 images/min (runs 20.4–22.3)</title></path>
+<line class="whisker" x1="536.8333333333333" x2="568" y1="275" y2="275"/>
+<line class="whisker" x1="536.8333333333333" x2="536.8333333333333" y1="272" y2="278"/>
+<line class="whisker" x1="568" x2="568" y1="272" y2="278"/>
+<path class="series-2" d="M197,283 H540.7222222222222 a4,4 0 0 1 4,4 V291 a4,4 0 0 1 -4,4 H197 Z"><title>4 workers × 8 threads, 11.3 MP photos: 20.9 images/min (runs 20.3–21.6)</title></path>
+<line class="whisker" x1="534.5" x2="556" y1="289" y2="289"/>
+<line class="whisker" x1="534.5" x2="534.5" y1="286" y2="292"/>
+<line class="whisker" x1="556" x2="556" y1="286" y2="292"/>
+<text x="24.0" y="322.0" class="group">Threads split across workers</text>
+<text x="182.0" y="356.0" class="row" text-anchor="end">1 worker × 4 threads</text>
+<path class="series-1" d="M197,339 H537.6111111111111 a4,4 0 0 1 4,4 V347 a4,4 0 0 1 -4,4 H197 Z"><title>1 worker × 4 threads, 0.8 MP photos: 20.7 images/min (runs 20.3–21.1)</title></path>
+<line class="whisker" x1="533.5" x2="548.3333333333333" y1="345" y2="345"/>
+<line class="whisker" x1="533.5" x2="533.5" y1="342" y2="348"/>
+<line class="whisker" x1="548.3333333333333" x2="548.3333333333333" y1="342" y2="348"/>
+<path class="series-2" d="M197,353 H507.8888888888889 a4,4 0 0 1 4,4 V361 a4,4 0 0 1 -4,4 H197 Z"><title>1 worker × 4 threads, 11.3 MP photos: 19.0 images/min (runs 18.4–19.6)</title></path>
+<line class="whisker" x1="503.33333333333337" x2="522.5" y1="359" y2="359"/>
+<line class="whisker" x1="503.33333333333337" x2="503.33333333333337" y1="356" y2="362"/>
+<line class="whisker" x1="522.5" x2="522.5" y1="356" y2="362"/>
+<text x="182.0" y="396.0" class="row" text-anchor="end">2 workers × 4 threads</text>
+<path class="series-1" d="M197,379 H615.6666666666667 a4,4 0 0 1 4,4 V387 a4,4 0 0 1 -4,4 H197 Z"><title>2 workers × 4 threads, 0.8 MP photos: 25.4 images/min (runs 25.4–25.5)</title></path>
+<line class="whisker" x1="618.6666666666666" x2="620.3333333333333" y1="385" y2="385"/>
+<line class="whisker" x1="618.6666666666666" x2="618.6666666666666" y1="382" y2="388"/>
+<line class="whisker" x1="620.3333333333333" x2="620.3333333333333" y1="382" y2="388"/>
+<path class="series-2" d="M197,393 H591.9444444444446 a4,4 0 0 1 4,4 V401 a4,4 0 0 1 -4,4 H197 Z"><title>2 workers × 4 threads, 11.3 MP photos: 24.0 images/min (runs 23.7–24.5)</title></path>
+<line class="whisker" x1="590.5" x2="604.6666666666667" y1="399" y2="399"/>
+<line class="whisker" x1="590.5" x2="590.5" y1="396" y2="402"/>
+<line class="whisker" x1="604.6666666666667" x2="604.6666666666667" y1="396" y2="402"/>
+<text x="182.0" y="436.0" class="row" text-anchor="end">3 workers × 2 threads</text>
+<path class="series-1" d="M197,419 H601.9444444444443 a4,4 0 0 1 4,4 V427 a4,4 0 0 1 -4,4 H197 Z"><title>3 workers × 2 threads, 0.8 MP photos: 24.6 images/min (runs 24.3–24.7)</title></path>
+<line class="whisker" x1="601.6666666666667" x2="608.3333333333333" y1="425" y2="425"/>
+<line class="whisker" x1="601.6666666666667" x2="601.6666666666667" y1="422" y2="428"/>
+<line class="whisker" x1="608.3333333333333" x2="608.3333333333333" y1="422" y2="428"/>
+<path class="series-2" d="M197,433 H572.7777777777777 a4,4 0 0 1 4,4 V441 a4,4 0 0 1 -4,4 H197 Z"><title>3 workers × 2 threads, 11.3 MP photos: 22.8 images/min (runs 22.2–23.4)</title></path>
+<line class="whisker" x1="566.3333333333333" x2="586.5" y1="439" y2="439"/>
+<line class="whisker" x1="566.3333333333333" x2="566.3333333333333" y1="436" y2="442"/>
+<line class="whisker" x1="586.5" x2="586.5" y1="436" y2="442"/>
+<text x="182.0" y="476.0" class="row" text-anchor="end">4 workers × 2 threads</text>
+<path class="series-1" d="M197,459 H635.7777777777778 a4,4 0 0 1 4,4 V467 a4,4 0 0 1 -4,4 H197 Z"><title>4 workers × 2 threads, 0.8 MP photos: 26.6 images/min (runs 26.4–26.8)</title></path>
+<line class="whisker" x1="635.5" x2="642.1666666666666" y1="465" y2="465"/>
+<line class="whisker" x1="635.5" x2="635.5" y1="462" y2="468"/>
+<line class="whisker" x1="642.1666666666666" x2="642.1666666666666" y1="462" y2="468"/>
+<text x="648.2" y="469.0" class="value">26.6</text>
+<path class="series-2" d="M197,473 H626.5555555555557 a4,4 0 0 1 4,4 V481 a4,4 0 0 1 -4,4 H197 Z"><title>4 workers × 2 threads, 11.3 MP photos: 26.1 images/min (runs 25.8–26.4)</title></path>
+<line class="whisker" x1="625.3333333333334" x2="636.6666666666667" y1="479" y2="479"/>
+<line class="whisker" x1="625.3333333333334" x2="625.3333333333334" y1="476" y2="482"/>
+<line class="whisker" x1="636.6666666666667" x2="636.6666666666667" y1="476" y2="482"/>
+<text x="642.7" y="483.0" class="value">26.1</text>
+<text x="182.0" y="516.0" class="row" text-anchor="end">6 workers × 1 thread</text>
+<path class="series-1" d="M197,499 H585.2777777777778 a4,4 0 0 1 4,4 V507 a4,4 0 0 1 -4,4 H197 Z"><title>6 workers × 1 thread, 0.8 MP photos: 23.6 images/min (runs 23.2–24.0)</title></path>
+<line class="whisker" x1="582.6666666666667" x2="595.6666666666667" y1="505" y2="505"/>
+<line class="whisker" x1="582.6666666666667" x2="582.6666666666667" y1="502" y2="508"/>
+<line class="whisker" x1="595.6666666666667" x2="595.6666666666667" y1="502" y2="508"/>
+<path class="series-2" d="M197,513 H522.3333333333333 a4,4 0 0 1 4,4 V521 a4,4 0 0 1 -4,4 H197 Z"><title>6 workers × 1 thread, 11.3 MP photos: 19.8 images/min (runs 19.6–20.0)</title></path>
+<line class="whisker" x1="522.8333333333333" x2="528.8333333333333" y1="519" y2="519"/>
+<line class="whisker" x1="522.8333333333333" x2="522.8333333333333" y1="516" y2="522"/>
+<line class="whisker" x1="528.8333333333333" x2="528.8333333333333" y1="516" y2="522"/>
+<text x="182.0" y="556.0" class="row" text-anchor="end">8 workers × 1 thread</text>
+<path class="series-1" d="M197,539 H560.3888888888889 a4,4 0 0 1 4,4 V547 a4,4 0 0 1 -4,4 H197 Z"><title>8 workers × 1 thread, 0.8 MP photos: 22.1 images/min (runs 21.9–22.6)</title></path>
+<line class="whisker" x1="560.1666666666667" x2="572" y1="545" y2="545"/>
+<line class="whisker" x1="560.1666666666667" x2="560.1666666666667" y1="542" y2="548"/>
+<line class="whisker" x1="572" x2="572" y1="542" y2="548"/>
+<path class="series-2" d="M197,553 H570.5555555555557 a4,4 0 0 1 4,4 V561 a4,4 0 0 1 -4,4 H197 Z"><title>8 workers × 1 thread, 11.3 MP photos: 22.7 images/min (runs 22.2–23.4)</title></path>
+<line class="whisker" x1="565.8333333333334" x2="585.5" y1="559" y2="559"/>
+<line class="whisker" x1="565.8333333333334" x2="565.8333333333334" y1="556" y2="562"/>
+<line class="whisker" x1="585.5" x2="585.5" y1="556" y2="562"/>
+</svg>

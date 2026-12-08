@@ -2,8 +2,11 @@ import { createMemo, createSignal, For, onSettled, Show } from "solid-js";
 import { Effect, Schema } from "effect";
 import { registerSW } from "virtual:pwa-register";
 import { Icon } from "./Icon";
+import { BatchPanel } from "./BatchPanel";
 import { RestoreEditor } from "./RestoreEditor";
+import { filesFromEntries, type BatchFile } from "./batch";
 import {
+  asSupportedImage,
   outputFilename,
   readImage,
   removeImage,
@@ -14,6 +17,7 @@ import { ModelId, models, type Manifest } from "./model-catalog";
 import {
   downloadModel,
   downloadedModels,
+  ensureModel,
   readManifest,
   removeModel,
 } from "./models";
@@ -59,8 +63,14 @@ export function App() {
     kind: "checking",
   });
   const [modelError, setModelError] = createSignal<string | null>(null);
+  const [batch, setBatch] = createSignal<{
+    files: BatchFile[];
+    ignored: number;
+  } | null>(null);
+  const [batchBusy, setBatchBusy] = createSignal(false);
   let modelDownload: AbortController | null = null;
   let input: HTMLInputElement | undefined;
+  let folderInput: HTMLInputElement | undefined;
   let active: AbortController | null = null;
   let generation = 0;
   let dragDepth = 0;
@@ -71,7 +81,10 @@ export function App() {
   const ownedUrls = new Set<string>();
 
   const busy = createMemo(
-    () => workspace().kind === "reading" || workspace().kind === "processing",
+    () =>
+      batchBusy() ||
+      workspace().kind === "reading" ||
+      workspace().kind === "processing",
   );
   const modelBusy = createMemo(() => modelAction().kind !== "idle");
   const selectedDownloaded = createMemo(
@@ -182,6 +195,7 @@ export function App() {
     active?.abort();
     active = null;
     clearImages();
+    setBatch(null);
     setEdited(null);
     setEditingBusy(false);
     setWorkspace({ kind: "empty" });
@@ -228,53 +242,18 @@ export function App() {
         detail: "Getting the background remover ready…",
         progress: null,
       });
-      if (
-        import.meta.env.PROD &&
-        "serviceWorker" in navigator &&
-        !navigator.serviceWorker.controller
-      ) {
-        yield* Effect.tryPromise({
-          try: async (signal) => {
-            const ready = new Promise<void>((resolve) => {
-              const finish = () => {
-                navigator.serviceWorker.removeEventListener(
-                  "controllerchange",
-                  finish,
-                );
-                signal.removeEventListener("abort", finish);
-                clearTimeout(timer);
-                resolve();
-              };
-              const timer = setTimeout(finish, 5_000);
-              navigator.serviceWorker.addEventListener(
-                "controllerchange",
-                finish,
-                { once: true, signal },
-              );
-              signal.addEventListener("abort", finish, { once: true });
-              if (navigator.serviceWorker.controller) finish();
-            });
-            await ready;
-          },
-          catch: () =>
-            "Offline setup couldn’t finish. Reload the app while online and try again.",
-        });
-      }
       yield* Effect.tryPromise({
         try: async (signal) => {
-          const manifest = await readManifest();
-          setCatalog(manifest);
-          if (!(await downloadedModels(manifest)).includes(model)) {
-            await downloadModel(manifest, model, signal, (percent) => {
-              if (job !== generation) return;
-              setWorkspace({
-                kind: "processing",
-                source: imageSource,
-                detail: `Downloading the model · ${percent}%`,
-                progress: percent,
-              });
+          const manifest = await ensureModel(model, signal, (percent) => {
+            if (job !== generation) return;
+            setWorkspace({
+              kind: "processing",
+              source: imageSource,
+              detail: `Downloading the model · ${percent}%`,
+              progress: percent,
             });
-          }
+          });
+          setCatalog(manifest);
           if (job === generation)
             setSavedModels(await downloadedModels(manifest));
         },
@@ -339,18 +318,69 @@ export function App() {
       });
   }
 
-  function accept(files: FileList | File[]) {
-    const file = files[0];
-    if (!file) {
+  /**
+   * One chosen file opens in the editor. Several files, or a folder, start a
+   * batch that downloads each cutout as it finishes. Folders and multiple
+   * selections keep only supported images.
+   */
+  function acceptFiles(entries: BatchFile[], folder = false) {
+    if (batchBusy()) {
+      inform("Wait for the current batch to finish, or cancel it first.");
+      return;
+    }
+    if (modelBusy() && modelAction().kind !== "checking") {
       inform(
-        "No picture found. Choose an image file or paste a copied picture.",
+        "Wait for the model update to finish, then try your images again.",
+      );
+      return;
+    }
+    const only = entries[0];
+    if (!only) {
+      inform(
+        folder
+          ? "That folder is empty. Choose a folder with JPG, PNG, WebP, or AVIF images."
+          : "No picture found. Choose an image file or paste a copied picture.",
         "error",
       );
       return;
     }
-    start(file);
-    if (files.length > 1)
-      inform("One picture at a time — working on the first image.");
+    if (entries.length === 1 && !folder) {
+      start(only.file);
+      return;
+    }
+    const images = entries
+      .flatMap((entry) => {
+        const file = asSupportedImage(entry.file);
+        return file ? [{ file, path: entry.path }] : [];
+      })
+      .sort((a, b) =>
+        a.path.localeCompare(b.path, undefined, { numeric: true }),
+      );
+    const ignored = entries.length - images.length;
+    const first = images[0];
+    if (!first) {
+      inform("No JPG, PNG, WebP, or AVIF images were found.", "error");
+      return;
+    }
+    if (images.length === 1) {
+      start(first.file);
+      if (ignored)
+        inform(`Ignored ${ignored} other ${ignored === 1 ? "file" : "files"}.`);
+      return;
+    }
+    reset();
+    setNotice(null);
+    setBatch({ files: images, ignored });
+  }
+
+  function accept(files: FileList | File[], folder = false) {
+    acceptFiles(
+      Array.from(files, (file) => ({
+        file,
+        path: file.webkitRelativePath || file.name,
+      })),
+      folder,
+    );
   }
 
   async function pasteImage() {
@@ -463,7 +493,23 @@ export function App() {
       event.preventDefault();
       dragDepth = 0;
       setDragging(false);
-      if (event.dataTransfer?.files.length) accept(event.dataTransfer.files);
+      const data = event.dataTransfer;
+      if (!data) return;
+      // Entries must be read during the drop event, before it returns.
+      const entries = Array.from(data.items).flatMap((item) => {
+        const entry = item.kind === "file" ? item.webkitGetAsEntry() : null;
+        return entry ? [entry] : [];
+      });
+      if (entries.some((entry) => entry.isDirectory)) {
+        void filesFromEntries(entries)
+          .then((files) => acceptFiles(files, true))
+          .catch(() =>
+            inform(
+              "That folder couldn’t be read. Try Upload folder instead.",
+              "error",
+            ),
+          );
+      } else if (data.files.length) accept(data.files);
     };
     const online = () => setOffline(!navigator.onLine);
     const blur = () => {
@@ -515,57 +561,95 @@ export function App() {
           aria-label="Background remover"
           aria-busy={busy() ? "true" : "false"}
         >
+          <Show when={batch()} keyed>
+            {(current) => (
+              <BatchPanel
+                files={current.files}
+                ignored={current.ignored}
+                model={selectedModel()}
+                onClose={() => setBatch(null)}
+                onBusy={setBatchBusy}
+                onModelsChanged={() => void refreshModels()}
+              />
+            )}
+          </Show>
           <Show
-            when={source() || busy()}
+            when={!batch() && (source() || busy())}
             fallback={
-              <div class="input-panel">
-                <div class="drop-area">
-                  <button
-                    class="button button--primary paste-button"
-                    disabled={pastePending() || modelBusy()}
-                    onClick={() => void pasteImage()}
-                  >
-                    <Icon name="paste" />
-                    {pastePending() ? "Opening clipboard…" : "Paste image"}
-                    <kbd>{shortcut}</kbd>
-                  </button>
-                  <div class="or-divider">
-                    <span />
-                    or
-                    <span />
+              <Show when={!batch()}>
+                <div class="input-panel">
+                  <div class="drop-area">
+                    <button
+                      class="button button--primary paste-button"
+                      disabled={pastePending() || modelBusy()}
+                      onClick={() => void pasteImage()}
+                    >
+                      <Icon name="paste" />
+                      {pastePending() ? "Opening clipboard…" : "Paste image"}
+                      <kbd>{shortcut}</kbd>
+                    </button>
+                    <div class="or-divider">
+                      <span />
+                      or
+                      <span />
+                    </div>
+                    <button
+                      class="button button--secondary upload-button"
+                      disabled={modelBusy()}
+                      onClick={() => input?.click()}
+                    >
+                      <Icon name="upload" />
+                      Upload image
+                    </button>
+                    <input
+                      ref={(element) => {
+                        input = element;
+                      }}
+                      class="sr-only"
+                      type="file"
+                      multiple
+                      accept="image/jpeg,image/png,image/webp,image/avif"
+                      aria-label="Upload an image"
+                      onChange={(event) => {
+                        const files = event.currentTarget.files;
+                        if (files?.length) accept(files);
+                        event.currentTarget.value = "";
+                      }}
+                    />
+                    <button
+                      class="button button--tertiary folder-button"
+                      disabled={modelBusy()}
+                      onClick={() => folderInput?.click()}
+                    >
+                      <Icon name="folder" />
+                      Upload folder
+                    </button>
+                    <input
+                      ref={(element) => {
+                        folderInput = element;
+                        element.webkitdirectory = true;
+                      }}
+                      class="sr-only"
+                      type="file"
+                      multiple
+                      aria-label="Upload a folder of images"
+                      onChange={(event) => {
+                        const files = event.currentTarget.files;
+                        if (files) accept(files, true);
+                        event.currentTarget.value = "";
+                      }}
+                    />
+                    <button
+                      class="text-button sample-button"
+                      onClick={() => void trySample()}
+                      disabled={samplePending() || modelBusy()}
+                    >
+                      {samplePending() ? "Loading…" : "Try sample"}
+                      <Icon name="arrow" />
+                    </button>
                   </div>
-                  <button
-                    class="button button--secondary upload-button"
-                    disabled={modelBusy()}
-                    onClick={() => input?.click()}
-                  >
-                    <Icon name="upload" />
-                    Upload image
-                  </button>
-                  <input
-                    ref={(element) => {
-                      input = element;
-                    }}
-                    class="sr-only"
-                    type="file"
-                    accept="image/jpeg,image/png,image/webp,image/avif"
-                    aria-label="Upload an image"
-                    onChange={(event) => {
-                      const files = event.currentTarget.files;
-                      if (files?.length) accept(files);
-                      event.currentTarget.value = "";
-                    }}
-                  />
-                  <button
-                    class="text-button sample-button"
-                    onClick={() => void trySample()}
-                    disabled={samplePending() || modelBusy()}
-                  >
-                    {samplePending() ? "Loading…" : "Try sample"}
-                    <Icon name="arrow" />
-                  </button>
                 </div>
-              </div>
+              </Show>
             }
           >
             <div class="output-panel">
@@ -886,7 +970,7 @@ export function App() {
       <Show when={dragging()}>
         <div class="drag-overlay" aria-hidden="true">
           <Icon name="upload" />
-          <strong>Drop an image here</strong>
+          <strong>Drop images or a folder here</strong>
         </div>
       </Show>
       <div class="sr-only" role="status" aria-live="polite">

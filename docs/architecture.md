@@ -2,13 +2,27 @@
 
 ## Processing
 
-The Solid app accepts a clipboard image, file selection, or file drop. Effect validates the file, decodes its dimensions, starts a dedicated Web Worker, and handles progress, cancellation, success, and failure.
+The Solid app accepts a clipboard image, file selection, or file drop. A single image opens in the editor. Several images, or a folder, start a batch (see below). Effect validates the file, decodes its dimensions, starts a dedicated Web Worker, and handles progress, cancellation, success, and failure.
 
 The worker runs the selected IMG.LY ISNet model through ONNX Runtime's CPU WebAssembly backend. The menu offers FP16 by default, INT8 for a smaller download, and FP32 for full precision. It returns a PNG with alpha transparency. The model uses a reduced input internally, then applies the resulting mask at the original image dimensions. Fine hair, fabric, shadows, and low-contrast subjects can produce imperfect edges.
 
-Each image has its own worker. Canceling or replacing an image aborts its Effect, terminates the worker, and releases object URLs. A new image cannot receive a stale result from the previous job. The app releases the inference session after each job rather than retaining its memory between pictures.
+In the editor, each image has its own worker. Canceling or replacing an image aborts its Effect, terminates the worker, and releases object URLs. A new image cannot receive a stale result from the previous job. The app releases the inference session after each job rather than retaining its memory between pictures.
 
 The workspace is a discriminated union of empty, reading, processing, ready, and failed states. Worker messages are validated with Effect Schema at both ends.
+
+## Batches
+
+Choosing several images with **Upload image**, choosing a folder with **Upload folder**, or pasting or dropping several files or folders starts a batch. Folders are read recursively. Only JPEG, PNG, WebP, and AVIF files are kept, sorted by path. Hidden files, such as macOS `._` metadata files, are ignored. A folder that contains one image opens it in the editor.
+
+`src/batch.ts` runs a three-stage pipeline:
+
+1. **Validation** checks each file and reads its dimensions a few images ahead of the workers. Invalid images are marked skipped.
+2. **Removal** runs in a pool of workers. Each worker keeps its inference session for the whole batch, so the model loads once per worker. A failed image restarts its worker.
+3. **Saving** downloads each PNG as soon as it's ready, a short gap apart, then revokes its object URL so the browser can free it. Results aren't kept after downloading.
+
+Memory decides how much runs at once. The budget is 40% of `navigator.deviceMemory` (Chromium reports up to 8 GB; other browsers are assumed to have 4 GB), between 768 MB and 3 GB. Each live worker reserves three times the model size plus 160 MB. Each in-flight image reserves about 20 bytes per pixel plus 32 MB, and each PNG stays reserved until its download starts. Extra workers start only when they fit. Images wait in order until they fit, and an image larger than the budget runs once no other image is in flight. The pool has at most 3 workers, and one per 3 CPU cores. Every worker currently runs ONNX Runtime on all cores, so on an 8-core Apple M2 extra workers compete for the same cores and finish no sooner than one. [Benchmarks](benchmarks.md) show that splitting the cores between workers is about 20% faster there.
+
+Cancelling stops the workers and returns unfinished images to the queue so the batch can resume. Failed images can be retried. Browsers may ask once to allow multiple downloads. Images with the same name in different subfolders are saved with their subfolder path in the filename.
 
 ## Privacy
 
@@ -46,9 +60,9 @@ The comparison slider supports keyboard and touch input. Background swatches aff
 
 ## File limits
 
-Cutout accepts JPEG, PNG, WebP, and AVIF files up to 20 MiB and 16 megapixels. It rejects other formats, corrupt files, and larger images with a visible explanation. Multiple pasted or dropped images process the first file and show a notice. Each output keeps the decoded original dimensions and uses a `-cutout.png` filename.
+Cutout accepts JPEG, PNG, WebP, and AVIF files up to 20 MiB and 16 megapixels. It rejects other formats, corrupt files, and larger images with a visible explanation. Each output keeps the decoded original dimensions and uses a `-cutout.png` filename.
 
-The app processes one picture at a time. Choosing a new picture replaces the current one. Original filenames and dimensions are displayed locally and are not stored.
+The editor shows one picture at a time. Choosing a new picture replaces the current one. Batches download results without opening the editor. Original filenames and dimensions are displayed locally and are not stored.
 
 ## Static hosting and offline use
 
