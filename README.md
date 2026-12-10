@@ -2,6 +2,8 @@
 
 Paste or upload a picture, remove its background on your device, and copy or download a transparent PNG.
 
+Cutout uses BiRefNet Lite on the GPU where the browser supports WebGPU with FP16 shaders, and ISNet on the CPU everywhere else. BiRefNet gives cleaner edges on hair, fur, and fine detail.
+
 Upload several pictures or a whole folder to process them as a batch. Each transparent PNG downloads as soon as it's ready.
 
 Cutout uses Solid 2, Effect 4, HeroUI CSS, Alchemy, and Cloudflare Workers Static Assets. GitHub Actions deploys pushes to `main` (and `trunk`) with Alchemy.
@@ -15,7 +17,7 @@ bun install --frozen-lockfile
 bun run dev
 ```
 
-Open the local URL printed by Vite. Development and production builds prepare the model automatically. `bun run models:prepare` downloads the versioned model and runtime into `public/models/1.7.0/`. It checks chunk sizes and SHA-256 hashes and reuses valid downloads. These files are ignored by Git.
+Open the local URL printed by Vite. Development and production builds prepare the models automatically. `bun run models:prepare` downloads IMG.LY's ISNet models and runtime, and a pinned BiRefNet Lite export from Hugging Face, into `public/models/1.7.0/`. It checks sizes and SHA-256 hashes and reuses valid downloads. It rewrites BiRefNet's graph so ONNX Runtime can run all of it on WebGPU (see `scripts/webgpu-graph.ts`), then splits BiRefNet and its ONNX Runtime build into 4 MiB chunks. The original BiRefNet download is kept in `.model-download/`. These files are ignored by Git.
 
 ## Check a production build
 
@@ -26,7 +28,7 @@ bunx playwright install chromium
 bun run test
 ```
 
-The tests run against the production preview. They perform real background removal, check transparent and opaque pixels, preserve image dimensions, download a PNG, read back a copied image, paste from the clipboard, compare images, and process another image offline. They also cover batches of selected images and folders, file validation, paste events, file drops, cancellation, installation assets, a small screen, and automated accessibility checks.
+The tests run against the production preview. Playwright's default headless browser has no WebGPU, so most tests use ISNet. `tests/birefnet.spec.ts` runs BiRefNet in Chromium's full headless mode, and skips itself when the machine has no suitable GPU. The tests perform real background removal, check transparent and opaque pixels, preserve image dimensions, download a PNG, read back a copied image, paste from the clipboard, compare images, and process another image offline. They also cover batches of selected images and folders, file validation, paste events, file drops, cancellation, installation assets, a small screen, and automated accessibility checks.
 
 Use `TEST_BASE_URL=https://your-worker.workers.dev bun run test` to check a deployed site. The file tests still read the sample from this checkout.
 
@@ -67,7 +69,9 @@ The first removal also downloads the selected model automatically. Later removal
 
 ## Performance
 
-Batches can run several workers at once, sized to the device's memory and cores. Today every worker uses all of the CPU's cores. On an Apple M2, that setting is no faster than a single worker, while splitting the 8 cores between 4 workers processed about 20% more images per minute:
+BiRefNet batches use one worker, since the GPU processes one image at a time. On an Apple M2, BiRefNet takes about 3.5 to 4.5 seconds per image.
+
+ISNet batches can run several workers at once, sized to the device's memory and cores. Today every worker uses all of the CPU's cores. On an Apple M2, that setting is no faster than a single worker, while splitting the 8 cores between 4 workers processed about 20% more images per minute:
 
 ![Batch throughput by workers and threads on an Apple M2](docs/benchmarks/batch-throughput.svg)
 

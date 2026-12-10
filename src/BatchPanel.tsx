@@ -8,7 +8,7 @@ import {
   type BatchPlan,
   type BatchStatus,
 } from "./batch";
-import type { ModelId } from "./model-catalog";
+import { engineOf, type ModelId } from "./model-catalog";
 import { ensureModel } from "./models";
 
 type Phase = "model" | "running" | "done" | "cancelled";
@@ -121,7 +121,7 @@ export function BatchPanel(props: {
       props.onModelsChanged();
       const modelBytes =
         manifest[`/models/${props.model}`]?.size ?? 180 * 1024 ** 2;
-      const nextPlan = planBatch(modelBytes);
+      const nextPlan = planBatch(modelBytes, undefined, engineOf(props.model));
       setPlan(nextPlan);
       setPhase("running");
       await runBatch({

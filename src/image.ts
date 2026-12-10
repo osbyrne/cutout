@@ -1,6 +1,18 @@
-import { Effect, Schema } from "effect";
+import * as Data from "effect/Data";
+import * as Effect from "effect/Effect";
+import * as Schema from "effect/Schema";
 import { RemovalResponse, type RemovalRequest } from "./protocol";
 import { modelPath, type ModelId } from "./model-catalog";
+
+export class ImageError extends Data.TaggedError("ImageError")<{
+  readonly message: string;
+  readonly cause?: unknown;
+}> {}
+
+export class RemovalError extends Data.TaggedError("RemovalError")<{
+  readonly message: string;
+  readonly cause?: unknown;
+}> {}
 
 export type ImageSource = {
   file: File;
@@ -74,7 +86,7 @@ export async function probeImage(file: File, signal?: AbortSignal) {
   return { width, height };
 }
 
-export const readImage = (file: File) =>
+export const readImage = (file: File): Effect.Effect<ImageSource, ImageError> =>
   Effect.tryPromise({
     try: async (signal) => {
       const { width, height } = await probeImage(file, signal);
@@ -85,10 +97,14 @@ export const readImage = (file: File) =>
         url: URL.createObjectURL(file),
       } satisfies ImageSource;
     },
-    catch: (error) =>
-      error instanceof Error
-        ? error.message
-        : "This image couldn’t be opened. Try another picture.",
+    catch: (cause) =>
+      new ImageError({
+        message:
+          cause instanceof Error
+            ? cause.message
+            : "This image couldn’t be opened. Try another picture.",
+        cause,
+      }),
   });
 
 type ProgressMessage = Extract<RemovalResponse, { kind: "progress" }>;
@@ -219,21 +235,26 @@ export function removeImage(
   source: ImageSource,
   model: ModelId,
   onProgress: (message: ProgressMessage) => void,
-) {
-  return Effect.tryPromise({
-    try: async (signal) => {
-      const remover = createRemover();
-      try {
-        return await remover.run(source.file, model, signal, onProgress);
-      } finally {
-        remover.terminate();
-      }
-    },
-    catch: (error) =>
-      error instanceof Error
-        ? error.message
-        : "Background removal failed. Please try again.",
-  });
+): Effect.Effect<Blob, RemovalError> {
+  return Effect.scoped(
+    Effect.gen(function* () {
+      const remover = yield* Effect.acquireRelease(
+        Effect.sync(() => createRemover()),
+        (worker) => Effect.sync(() => worker.terminate()),
+      );
+      return yield* Effect.tryPromise({
+        try: (signal) => remover.run(source.file, model, signal, onProgress),
+        catch: (cause) =>
+          new RemovalError({
+            message:
+              cause instanceof Error
+                ? cause.message
+                : "Background removal failed. Please try again.",
+            cause,
+          }),
+      });
+    }),
+  );
 }
 
 export function outputFilename(name: string) {
