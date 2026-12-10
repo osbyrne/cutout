@@ -4,7 +4,7 @@ import {
   probeImage,
   type Remover,
 } from "./image";
-import type { ModelId } from "./model-catalog";
+import type { Engine, ModelId } from "./model-catalog";
 
 /** A file to process, with its path inside a selected or dropped folder. */
 export type BatchFile = { file: File; path: string };
@@ -49,12 +49,19 @@ export const workerCost = (modelBytes: number) => modelBytes * 3 + 160 * MB;
 export const imageCost = (width: number, height: number) =>
   width * height * 20 + 32 * MB;
 
-export function planBatch(modelBytes: number, budget = memoryBudget()) {
+export function planBatch(
+  modelBytes: number,
+  budget = memoryBudget(),
+  engine: Engine = "imgly",
+) {
   // Benchmark builds (VITE_BENCH=1) can force the worker count; see bench/.
   if (import.meta.env.VITE_BENCH === "1") {
     const workers = Number(localStorage.getItem("bench-workers"));
     if (workers) return { workers, budget: 64 * GB } satisfies BatchPlan;
   }
+  // The GPU runs one image at a time, and each worker would hold its own copy
+  // of the model's GPU buffers.
+  if (engine === "webgpu") return { workers: 1, budget } satisfies BatchPlan;
   // Each worker's ONNX Runtime session uses every core, so extra workers mostly
   // compete for the same cores. docs/benchmarks.md measures the alternatives.
   const cpuLimit = Math.max(
@@ -267,6 +274,7 @@ export async function runBatch(options: {
         const name = names[item.index] ?? outputFilename(file.name);
         void options
           .save(image, name)
+          .catch(() => undefined)
           .finally(() => release(image.size, false));
       }
     } finally {

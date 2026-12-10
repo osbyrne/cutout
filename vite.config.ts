@@ -1,3 +1,4 @@
+import { fileURLToPath } from "node:url";
 import { defineConfig } from "vite";
 import solid from "@solidjs/vite-plugin";
 import tailwindcss from "@tailwindcss/vite";
@@ -15,6 +16,18 @@ export default defineConfig({
       {
         find: /^onnxruntime-web(?:\/webgpu)?$/,
         replacement: "onnxruntime-web/wasm",
+      },
+      // BiRefNet's runtime loads its WebAssembly from the model cache. The
+      // default bundle references the 29 MB .wasm with `new URL()`, which Vite
+      // would copy into the build, over Cloudflare's 25 MiB file limit.
+      {
+        find: /^ort-webgpu\/webgpu$/,
+        replacement: fileURLToPath(
+          new URL(
+            "./node_modules/ort-webgpu/dist/ort.webgpu.min.mjs",
+            import.meta.url,
+          ),
+        ),
       },
     ],
   },
@@ -74,7 +87,8 @@ export default defineConfig({
             urlPattern: ({ url }) =>
               url.origin === self.location.origin &&
               url.pathname.startsWith("/models/1.7.0/") &&
-              !url.searchParams.has("download"),
+              !url.searchParams.has("download") &&
+              !url.searchParams.has("catalog"),
             handler: "CacheFirst",
             options: {
               cacheName: modelCacheName,

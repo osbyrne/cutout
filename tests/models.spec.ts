@@ -24,6 +24,10 @@ test("keeps downloaded models and deletes only the selected model", async ({
     name: "Background removal model",
   });
   await expect(select).toHaveValue("isnet_fp16");
+  // Playwright's default headless shell has no WebGPU adapter.
+  const birefnet = select.locator('option[value="birefnet_lite_fp16"]');
+  await expect(birefnet).toBeDisabled();
+  await expect(birefnet).toContainText("Needs WebGPU");
   await expect(
     menu.getByRole("button", { name: "Delete model", exact: true }),
   ).toHaveCount(0);

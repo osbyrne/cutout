@@ -40,7 +40,7 @@ Throughput is the mean of 3 runs, with the slowest and fastest run in parenthese
   - `localStorage["bench-threads"]` sets ONNX Runtime's threads per worker. `@imgly/background-removal` always uses `navigator.hardwareConcurrency` threads, so the worker overrides that property before it creates its inference session. `0` keeps the default of every core.
   - Each worker logs a timestamp at every `compute:` progress step (decode, inference, mask, encode), tagged with a random worker ID.
 - **Browser.** Playwright's bundled headless Chromium, one page, a 1440 × 1080 viewport.
-- **Model.** ISNet FP16 (`isnet_fp16`, 88 MB), the default.
+- **Model.** ISNet FP16 (`isnet_fp16`, 88 MB), the default in browsers without WebGPU. BiRefNet runs on the GPU in a single worker, so these CPU worker and thread settings don't apply to it.
 - **Images.** The bundled sample photo (`public/samples/dog.jpg`), redrawn in the browser and saved as JPEG at quality 0.92:
   - **small:** 12 copies at 800 × 1000 (0.8 MP).
   - **large:** 8 copies at 3000 × 3750 (11.3 MP), about the size of a phone photo.

@@ -1,5 +1,6 @@
 import { createMemo, createSignal, For, onSettled, Show } from "solid-js";
-import { Effect, Schema } from "effect";
+import * as Effect from "effect/Effect";
+import * as Schema from "effect/Schema";
 import { registerSW } from "virtual:pwa-register";
 import { Icon } from "./Icon";
 import { BatchPanel } from "./BatchPanel";
@@ -13,21 +14,31 @@ import {
   type ImageSource,
   type Workspace,
 } from "./image";
-import { ModelId, models, type Manifest } from "./model-catalog";
+import {
+  engineOf,
+  fallbackModel,
+  ModelId,
+  models,
+  webgpuModel,
+  type Manifest,
+} from "./model-catalog";
 import {
   downloadModel,
   downloadedModels,
-  ensureModel,
+  downloadedModelsEffect,
+  ensureModelEffect,
   readManifest,
   removeModel,
 } from "./models";
+import { supportsWebGpuModel } from "./webgpu";
 
-function preferredModel(): ModelId {
+/** The model the user chose earlier, if any. */
+function storedModel(): ModelId | null {
   try {
     const stored = localStorage.getItem("cutout-model");
     if (Schema.is(ModelId)(stored)) return stored;
   } catch {}
-  return "isnet_fp16";
+  return null;
 }
 
 type ModelAction =
@@ -55,8 +66,13 @@ export function App() {
   const [samplePending, setSamplePending] = createSignal(false);
   const [updateReady, setUpdateReady] = createSignal(false);
   const [offline, setOffline] = createSignal(!navigator.onLine);
-  const [selectedModel, setSelectedModel] =
-    createSignal<ModelId>(preferredModel());
+  const stored = storedModel();
+  const [selectedModel, setSelectedModel] = createSignal<ModelId>(
+    stored ?? fallbackModel,
+  );
+  const [webgpuSupported, setWebgpuSupported] = createSignal<boolean | null>(
+    null,
+  );
   const [catalog, setCatalog] = createSignal<Manifest | null>(null);
   const [savedModels, setSavedModels] = createSignal<ModelId[] | null>(null);
   const [modelAction, setModelAction] = createSignal<ModelAction>({
@@ -79,6 +95,25 @@ export function App() {
   let updateServiceWorker:
     ((reloadPage?: boolean) => Promise<void>) | undefined;
   const ownedUrls = new Set<string>();
+
+  let disposed = false;
+  let modelChosen = false;
+  let pendingStartup: (() => void) | null = null;
+  /**
+   * BiRefNet is the default where the browser can run it on WebGPU. A model
+   * the user chose stays selected, unless this browser can't run it.
+   */
+  const modelChoice = supportsWebGpuModel().then((supported) => {
+    if (disposed) return;
+    setWebgpuSupported(supported);
+    if (supported && !stored) setSelectedModel(webgpuModel);
+    else if (!supported && engineOf(selectedModel()) === "webgpu")
+      setSelectedModel(fallbackModel);
+    modelChosen = true;
+    const queued = pendingStartup;
+    pendingStartup = null;
+    queued?.();
+  });
 
   const busy = createMemo(
     () =>
@@ -220,6 +255,10 @@ export function App() {
   }
 
   function start(file: File) {
+    if (!modelChosen) {
+      pendingStartup = () => start(file);
+      return;
+    }
     if (modelBusy() && modelAction().kind !== "checking") {
       inform("Wait for the model update to finish, then try your image again.");
       return;
@@ -242,26 +281,18 @@ export function App() {
         detail: "Getting the background remover ready…",
         progress: null,
       });
-      yield* Effect.tryPromise({
-        try: async (signal) => {
-          const manifest = await ensureModel(model, signal, (percent) => {
-            if (job !== generation) return;
-            setWorkspace({
-              kind: "processing",
-              source: imageSource,
-              detail: `Downloading the model · ${percent}%`,
-              progress: percent,
-            });
-          });
-          setCatalog(manifest);
-          if (job === generation)
-            setSavedModels(await downloadedModels(manifest));
-        },
-        catch: (error) =>
-          error instanceof Error
-            ? error.message
-            : "The model couldn’t be downloaded. Check your connection and try again.",
+      const manifest = yield* ensureModelEffect(model, (percent) => {
+        if (job !== generation) return;
+        setWorkspace({
+          kind: "processing",
+          source: imageSource,
+          detail: `Downloading the model · ${percent}%`,
+          progress: percent,
+        });
       });
+      setCatalog(manifest);
+      if (job === generation)
+        setSavedModels(yield* downloadedModelsEffect(manifest));
       const image = yield* removeImage(imageSource, model, (message) => {
         if (job !== generation) return;
         if (message.key.startsWith("fetch:")) {
@@ -289,13 +320,17 @@ export function App() {
       setWorkspace({ kind: "ready", source: imageSource, image, url });
     }).pipe(
       Effect.match({
-        onFailure: (message) => {
+        onFailure: (error) => {
           if (job !== generation) return;
           if (jobSource)
-            setWorkspace({ kind: "failed", source: jobSource, message });
+            setWorkspace({
+              kind: "failed",
+              source: jobSource,
+              message: error.message,
+            });
           else {
             setWorkspace({ kind: "empty" });
-            inform(message, "error");
+            inform(error.message, "error");
           }
         },
         onSuccess: () => undefined,
@@ -326,6 +361,10 @@ export function App() {
   function acceptFiles(entries: BatchFile[], folder = false) {
     if (batchBusy()) {
       inform("Wait for the current batch to finish, or cancel it first.");
+      return;
+    }
+    if (!modelChosen) {
+      pendingStartup = () => acceptFiles(entries, folder);
       return;
     }
     if (modelBusy() && modelAction().kind !== "checking") {
@@ -467,7 +506,9 @@ export function App() {
   }
 
   onSettled(() => {
-    void refreshModels().finally(() => setModelAction({ kind: "idle" }));
+    void Promise.all([refreshModels(), modelChoice]).finally(() =>
+      setModelAction({ kind: "idle" }),
+    );
     const paste = (event: ClipboardEvent) => {
       const files = event.clipboardData?.files;
       if (files?.length) {
@@ -532,6 +573,8 @@ export function App() {
         ),
     });
     return () => {
+      disposed = true;
+      pendingStartup = null;
       modelDownload?.abort();
       reset();
       clearTimeout(noticeTimer);
@@ -873,9 +916,12 @@ export function App() {
               <For each={models}>
                 {(model) => {
                   const size = () => catalog()?.[`/models/${model.id}`]?.size;
+                  const unavailable = () =>
+                    model.engine === "webgpu" && webgpuSupported() === false;
                   return (
-                    <option value={model.id}>
+                    <option value={model.id} disabled={unavailable()}>
                       {model.name} · {model.description}
+                      {unavailable() ? " · Needs WebGPU" : ""}
                       {size()
                         ? ` · ${Math.round((size() ?? 0) / 1_000_000)} MB`
                         : ""}

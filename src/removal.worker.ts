@@ -1,5 +1,5 @@
-import { removeBackground } from "@imgly/background-removal";
-import { Schema } from "effect";
+import * as Schema from "effect/Schema";
+import { isWebGpuModel } from "./model-catalog";
 import { RemovalRequest, type RemovalResponse } from "./protocol";
 
 const send = (message: RemovalResponse) => self.postMessage(message);
@@ -27,26 +27,35 @@ self.onmessage = async (event: MessageEvent<unknown>) => {
         configurable: true,
       });
   }
+  const progress = (key: string, current: number, total: number) => {
+    if (import.meta.env.VITE_BENCH === "1" && key.startsWith("compute:"))
+      console.log(
+        "cutout.bench.stage",
+        benchId,
+        key,
+        current,
+        performance.now(),
+      );
+    send({ kind: "progress", key, current, total });
+  };
+  const { model } = event.data;
+  const webgpu = isWebGpuModel(model);
   try {
-    const image = await removeBackground(event.data.image, {
-      publicPath: event.data.publicPath,
-      model: event.data.model,
-      device: "cpu",
-      proxyToWorker: false,
-      fetchArgs: { cache: "no-store" },
-      output: { format: "image/png", quality: 1 },
-      progress: (key, current, total) => {
-        if (import.meta.env.VITE_BENCH === "1" && key.startsWith("compute:"))
-          console.log(
-            "cutout.bench.stage",
-            benchId,
-            key,
-            current,
-            performance.now(),
-          );
-        send({ kind: "progress", key, current, total });
-      },
-    });
+    const image = webgpu
+      ? await (
+          await import("./birefnet")
+        ).removeBackground(event.data.image, progress)
+      : await (
+          await import("@imgly/background-removal")
+        ).removeBackground(event.data.image, {
+          publicPath: event.data.publicPath,
+          model,
+          device: "cpu",
+          proxyToWorker: false,
+          fetchArgs: { cache: "no-store" },
+          output: { format: "image/png", quality: 1 },
+          progress,
+        });
     send({ kind: "complete", image });
   } catch (error) {
     console.error("cutout.removal_failed", {
@@ -55,8 +64,9 @@ self.onmessage = async (event: MessageEvent<unknown>) => {
     });
     send({
       kind: "failed",
-      message:
-        "Background removal couldn’t finish. Check your connection for the first model download, or try a smaller image. Your picture is still on this device.",
+      message: webgpu
+        ? "BiRefNet couldn’t run on this device’s graphics. Choose an ISNet model in the Model menu and try again. Your picture is still on this device."
+        : "Background removal couldn’t finish. Check your connection for the first model download, or try a smaller image. Your picture is still on this device.",
     });
   }
 };
