@@ -3,6 +3,7 @@ dist/
 .alchemy/
 .wrangler/
 .env*
+!.envrc
 .dev.vars*
 .DS_Store
 test-results/
@@ -10,3 +11,5 @@ playwright-report/
 public/models/
 .model-download/
 dist-bench/
+.direnv/
+.pre-commit-config.yaml
