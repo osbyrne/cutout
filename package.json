@@ -7,7 +7,7 @@
   "packageManager": "bun@1.4.4",
   "scripts": {
     "dev": "bun run models:prepare && vite --host 127.0.0.1",
-    "check": "tsc --noEmit",
+    "check": "tsrs --noEmit",
     "test": "playwright test",
     "bench": "playwright test -c bench/playwright.config.ts",
     "bench:chart": "bun bench/chart.ts",
@@ -46,7 +46,7 @@
     "@types/bun": "1.4.4",
     "alchemy": "2.0.0-beta.88",
     "tailwindcss": "4.3.4",
-    "typescript": "7.0.2",
+    "tsrs": "^7.1.0",
     "vite": "8.3.5",
     "vite-plugin-pwa": "2.0.0",
     "wrangler": "4.152.0"
